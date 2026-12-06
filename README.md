@@ -31,10 +31,18 @@ per-row conversions, group percentages and the comparison-with-bitcoin lines
 are dropped in the render.
 
 What stays is anything that is not a valuation: sats, coin amounts, metal
-weights, the supply slice, stack progress, and a cash or metal balance as
-typed — that is a holding, not a price. The only percentages that survive are
-the supply slice, progress to target and an interest rate the user entered,
-all of which are checked by the suite.
+weights, the supply slice and stack progress. The only percentages that
+survive are the supply slice, progress to target and an interest rate the
+user entered, all of which the suite checks.
+
+Cash is set aside, and its row shows a dash. The first version showed the
+balance as typed, on the reasoning that a figure you entered is a holding
+rather than a price. That was wrong twice: it put the largest money figure on
+the screen straight back onto it, and — worse — cash was still being counted
+into the headline total, so the total moved with the market and a balance the
+user already knew, restated in sats, gave away the exact rate. Blackout now
+counts coins and nothing else. The suite halves the price and asserts the
+total does not move, which is the only test that really covers it.
 
 It never turns itself on. Hiding someone's position the moment it falls would
 be the app taking a view on the market, which it does nowhere else, and it

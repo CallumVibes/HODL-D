@@ -208,9 +208,23 @@ console.log('\n[17] update signal');
   const seen = await page.evaluate(()=>document.body.innerText);
   /* The only money left is the balance the user typed: a cash holding is a
      holding, not a valuation of one. */
-  const sums = seen.match(/\u00A3[\d,]+/g) || [];
-  t('no money on screen but the balance you typed',
-    sums.every(v=>v==='\u00A34,725'), sums.join(' '));
+  t('no money anywhere on the ledger', !/\u00A3/.test(seen), (seen.match(/\u00A3.{0,12}/g)||[]).join(' | '));
+  t('a cash balance is withheld, not converted', /\u2014/.test(seen));
+  t('and the ledger says why', /set aside while prices are off/.test(seen));
+
+  /* The real test of a blackout: the headline must not track the price.
+     Counting cash means valuing it, and a balance you already know,
+     restated in sats, hands you the exact rate. */
+  const before = (await page.textContent('#fiat')).trim();
+  await page.evaluate(()=>{ state.prices.btc.gbp = state.prices.btc.gbp/2;
+    state.prices.xmr.gbp = state.prices.xmr.gbp/2; render(); });
+  await page.waitForTimeout(200);
+  t('the total does not move when the price halves',
+    (await page.textContent('#fiat')).trim()===before,
+    before+' -> '+(await page.textContent('#fiat')).trim());
+  await page.evaluate(()=>{ state.prices.btc.gbp = state.prices.btc.gbp*2;
+    state.prices.xmr.gbp = state.prices.xmr.gbp*2; render(); });
+  await page.waitForTimeout(150);
   t('the total is counted in sats', /sats/.test(await page.textContent('#fiat')),
     await page.textContent('#fiat'));
   t('the unit picker is put away', !(await page.isVisible('#cur')));

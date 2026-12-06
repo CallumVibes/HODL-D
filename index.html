@@ -513,6 +513,7 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
         <span class="m">ɱ&nbsp;<b id="xmrTot">0</b></span>
       </div>
       <p class="est-note hidden" id="estNote"></p>
+      <p class="est-note hidden" id="asideNote"></p>
     </div>
     <div class="split"><i class="sb" id="splitB" style="width:0"></i><i class="sm" id="splitM" style="width:0"></i><i class="sc" id="splitC" style="width:0"></i></div>
     <div class="priceline"><span id="prices">Fetching prices…</span><span id="stamp"></span></div>
@@ -2099,8 +2100,13 @@ function render(){
   const btcVal = btcPx ? btcAmt*btcPx : 0;
   const xmrVal = xmrPx ? xmrAmt*xmrPx : 0;
   /* Cash and metal are totalled together: both are what you hold that is
-     not a coin, and the split bar has one band for them. */
-  const cashVal = state.holdings.filter(isBal)
+     not a coin, and the split bar has one band for them.
+
+     Under blackout they are set aside instead. Counting them means valuing
+     them, and a balance you already know, restated in sats, hands you the
+     exact price \u2014 which is the one thing a blackout is for. Blackout counts
+     coins; everything else waits. */
+  const cashVal = state.black ? 0 : state.holdings.filter(isBal)
     .reduce((sum,h) => sum + (valueOf(h,cur) || 0), 0);
 
   /* Stack first: the sat count is the headline and the money is the aside.
@@ -2164,6 +2170,11 @@ function render(){
   }
   $('#btcTot').textContent = coinFmt(btcAmt,8);
   document.documentElement.classList.toggle('black', !!state.black);
+  const setAside = state.black && state.holdings.some(isBal);
+  $('#asideNote').classList.toggle('hidden', !setAside);
+  if(setAside) $('#asideNote').textContent =
+    'Cash and metal are set aside while prices are off \u2014 counting them would '+
+    'mean valuing them.';
   fitTotal();
   $('#xmrTot').textContent = coinFmt(xmrAmt,6);
 
@@ -2283,11 +2294,12 @@ function render(){
            currency; "2.5 ozt + \u00A35,000" says more than one blended figure \u2014
            but not at the cost of wrapping the heading onto a second line, so
            past two kinds the breakdown gives way to the total. */
-        const parts = Object.keys(curs).map(c => METALS[c]
-          ? metalFmt(curs[c], 'ozt') : money(curs[c], c));
+        const parts = Object.keys(curs)
+          .filter(c => !(state.black && !METALS[c]))   /* weights yes, money no */
+          .map(c => METALS[c] ? metalFmt(curs[c], 'ozt') : money(curs[c], c));
         const native = parts.join(' + ');
         const shown = fiatFmt(cashVal, cur);
-        totText = state.black ? native
+        totText = state.black ? (native || '\u2014')
           : (native === shown) ? shown
           : (parts.length > 1 || native.length > 12) ? shown
           : native+' \u00B7 '+shown;
@@ -2362,7 +2374,8 @@ function render(){
             (h.type==='dca' ? '<span class="tag est">est.</span>' : '')+'</div>'+
             (sub ? '<div class="row-sub'+(behind?' alert':'')+'">'+sub+'</div>' : '')+'</div>'+
           '<div class="row-amt"><span class="a">'+(h.type==='dca'?'\u007E':'')+
-            (satsOnly && val != null ? fiatFmt(val,cur)
+            (state.black && h.type === 'cash' ? '\u2014'
+              : satsOnly && val != null ? fiatFmt(val,cur)
               : isMetal(h) ? metalFmt(amt, h.unit)
               : h.type==='cash' ? money(amt, h.cur) : coinFmt(amt,8))+'</span>'+
             (val != null && !satsOnly && !state.black && !(isBal(h) && h.cur===cur)
