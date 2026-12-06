@@ -192,6 +192,60 @@ console.log('\n[17] update signal');
   }
 }
 
+{
+  /* Price blackout: the valuation goes, the holdings stay. */
+  const ledger = {v:4,cur:'gbp',black:true,spend:{amount:500,cur:'gbp'},
+    stack:{marks:[{due:'2026-11-21',at:'2026-11-21',sats:9000000,est:0}]},
+    holdings:[{id:'m1',asset:'BTC',type:'manual',label:'Cold',amount:0.0585},
+      {id:'x1',asset:'XMR',type:'manual',label:'Monero',amount:1.17},
+      {id:'g1',asset:'METAL',type:'metal',cur:'xau',label:'Sovereigns',
+        amount:2.5,unit:'ozt',since:'2026-01-01'},
+      {id:'c1',asset:'CASH',type:'cash',cur:'gbp',label:'Savings',
+        amount:4725,since:'2026-01-01',rate:4.5}]};
+  const {ctx,page,errs} = await fresh(browser, ledger);
+  await page.waitForTimeout(450);
+
+  const seen = await page.evaluate(()=>document.body.innerText);
+  /* The only money left is the balance the user typed: a cash holding is a
+     holding, not a valuation of one. */
+  const sums = seen.match(/\u00A3[\d,]+/g) || [];
+  t('no money on screen but the balance you typed',
+    sums.every(v=>v==='\u00A34,725'), sums.join(' '));
+  t('the total is counted in sats', /sats/.test(await page.textContent('#fiat')),
+    await page.textContent('#fiat'));
+  t('the unit picker is put away', !(await page.isVisible('#cur')));
+  t('so is the price line', !(await page.isVisible('.priceline')));
+  t('and the change chip', !(await page.isVisible('#chg')));
+  t('no group carries a percentage',
+    (await page.evaluate(()=>[...document.querySelectorAll('.group-head .chip')].length))===0);
+
+  /* What survives must be what you hold, not what it is worth. */
+  t('the supply slice stays', await page.isVisible('#supply'));
+  t('coin amounts stay', /0\.0585/.test(seen), 'missing the BTC amount');
+  t('weights stay', /2\.5 ozt/.test(seen), 'missing the metal weight');
+  t('the stack progress stays', /sats to go/.test(seen));
+  t('no comparison with bitcoin is drawn',
+    !/ahead of BTC|behind BTC/.test(seen));
+
+  /* And it is a switch, not a lock. */
+  await page.click('#settingsBtn');
+  await page.click('[data-go="look"]');
+  await page.waitForTimeout(250);
+  t('the setting shows it is on',
+    (await page.getAttribute('#blackSeg button[data-black="true"]','aria-pressed'))==='true');
+  await page.click('#blackSeg button[data-black="false"]');
+  await page.waitForTimeout(300);
+  await page.evaluate(()=>backToLedger());
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(()=>document.body.innerText);
+  t('one tap brings the money back', /\u00A3[\d,]+\.\d\d/.test(after), after.slice(0,80));
+  t('and the picker with it', await page.isVisible('#cur'));
+  t('it survives a reload', await page.evaluate(()=>
+    JSON.parse(localStorage.getItem('assay:v1')).black)===false);
+  t('blackout run is clean', errs.length===0, errs.join(' | '));
+  await ctx.close();
+}
+
 await browser.close();
 const bad = results.filter(r=>!r.pass);
 console.log('\n'+(bad.length? bad.length+' FAILED of '+results.length : 'all '+results.length+' passed'));

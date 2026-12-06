@@ -28,4 +28,4 @@ Run the app in real Chrome via Playwright, against mocked upstreams.
               any font size, letter-spacing, radius or inline margin that
               has wandered off the design scale.
 
-256 assertions. Every one must pass before a push.
+272 assertions. Every one must pass before a push.

@@ -235,6 +235,9 @@ body.locked{overflow:hidden}
 .cur-row .row-label small{font-family:var(--sans);font-size:var(--t4);letter-spacing:0;
   font-weight:400;color:var(--mute)}
 .cur-row.on{border-color:var(--brass)}
+/* Price blackout: the valuation goes, the holdings stay. */
+html.black #cur,html.black .priceline,html.black #chg,html.black .unit-hint{display:none}
+html.black .total{padding-bottom:var(--sp4)}
 .empty-link{display:inline-block;margin-top:var(--sp4);font-family:var(--mono);font-size:var(--t3);
   letter-spacing:var(--ls1);color:var(--mute);text-decoration:underline;text-underline-offset:3px}
 .empty-link:hover,.empty-link:focus-visible{color:var(--brass)}
@@ -780,6 +783,17 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
         <button data-notes="false" aria-pressed="false">Hide them</button>
       </div>
 
+      <p class="notes"><b>Price blackout.</b> Sats, coins and weight only — no money
+        anywhere, no percentages, no price line. What you hold stays in full view;
+        what it is worth today goes away until you say otherwise.</p>
+      <div class="seg pat" id="blackSeg">
+        <button data-black="false" aria-pressed="true">Show prices</button>
+        <button data-black="true" aria-pressed="false">Blackout</button>
+      </div>
+      <p class="notes">A cash or metal holding still shows the balance you typed — that
+        is the holding itself, not a price. Turning it off is this same button: HODL’D
+        will not keep your own figures from you.</p>
+
       <p class="notes"><b>Typefaces</b> are whatever your device already has. HODL’D
         loads no fonts from anywhere, so there is nothing to switch on and no third party
         to tell.</p>
@@ -1137,7 +1151,7 @@ async function askPersist(){
 /* =====================================================================
    STATE
    ===================================================================== */
-let state = { v:4, cur:'gbp', unit:'', spend:null, custom:null, period:'24h', stack:null,
+let state = { v:4, cur:'gbp', unit:'', spend:null, custom:null, black:false, period:'24h', stack:null,
   satsLead:false, target:null, theme:'light', notes:false,
   backup:null, backupSnooze:0, noteAt:0,
   holdings:[], masked:false,
@@ -1271,6 +1285,7 @@ function migrate(s){
   if(s.restored && !s.restored.from) s.restored = null;
   if(!s.period) s.period = '24h';
   if(s.unit === 'share') s.unit = '';   /* supply is a fixture now, not a unit */
+  s.black = !!s.black;
   /* A unit you named must still make sense: a blank name or a zero price
      would put an unusable option in the picker. */
   if(s.custom && !(s.custom.name && String(s.custom.name).trim() && s.custom.amount > 0
@@ -1464,7 +1479,11 @@ function deriveMonths(){
   });
 }
 const unitReady = u => !u || !!(state.prices && state.prices.btc && state.prices.btc[u] != null);
-const displayCur = () => (state.unit && unitReady(state.unit)) ? state.unit : state.cur;
+/* Under blackout everything is read in sats, which is not a price: it is
+   the same coins counted smaller. Money only reappears where you typed it
+   in yourself \u2014 a cash balance is a holding, not a valuation. */
+const displayCur = () => state.black ? 'sats'
+  : (state.unit && unitReady(state.unit)) ? state.unit : state.cur;
 function coinFmt(n,dp){
   if(!isFinite(n)) return '0';
   const s = n.toFixed(dp).replace(/0+$/,'').replace(/\.$/,'');
@@ -2144,6 +2163,7 @@ function render(){
     $('#supply').title = coinFmt(btcAmt,8)+' of 21,000,000 bitcoin';
   }
   $('#btcTot').textContent = coinFmt(btcAmt,8);
+  document.documentElement.classList.toggle('black', !!state.black);
   fitTotal();
   $('#xmrTot').textContent = coinFmt(xmrAmt,6);
 
@@ -2267,7 +2287,8 @@ function render(){
           ? metalFmt(curs[c], 'ozt') : money(curs[c], c));
         const native = parts.join(' + ');
         const shown = fiatFmt(cashVal, cur);
-        totText = (native === shown) ? shown
+        totText = state.black ? native
+          : (native === shown) ? shown
           : (parts.length > 1 || native.length > 12) ? shown
           : native+' \u00B7 '+shown;
       }else if(satsOnly && px){
@@ -2281,7 +2302,9 @@ function render(){
         : !rows.some(h => h.type === 'cash') ? 'Metal'
         : !rows.some(isMetal) ? 'Cash' : 'Cash \u0026 metal';
       head.innerHTML = '<h2>'+groupName+'</h2>' +
-        (ac == null ? '' : chip(ac, 1)) +
+        /* A percentage is a price wearing a different hat: Monero's move is
+           against bitcoin, and cash's is too. None of them under blackout. */
+        (ac == null || state.black ? '' : chip(ac, 1)) +
         '<span class="tot">'+totText+'</span>';
       sec.appendChild(head);
 
@@ -2298,7 +2321,7 @@ function render(){
           const bits = [];
           if(isMetal(h)) bits.push(METAL_NAME[h.cur] || 'Metal');
           if(h.rate) bits.push(h.rate+'% interest');
-          const opp = opportunity(h);
+          const opp = state.black ? null : opportunity(h);
           if(opp && opp.pct != null){
             behind = opp.gap < 0;
             /* "ahead of buying BTC by \u2026" never fit the row and was cut off
@@ -2342,7 +2365,7 @@ function render(){
             (satsOnly && val != null ? fiatFmt(val,cur)
               : isMetal(h) ? metalFmt(amt, h.unit)
               : h.type==='cash' ? money(amt, h.cur) : coinFmt(amt,8))+'</span>'+
-            (val != null && !satsOnly && !(isBal(h) && h.cur===cur)
+            (val != null && !satsOnly && !state.black && !(isBal(h) && h.cur===cur)
               ? '<span class="f">'+fiatFmt(val,cur)+'</span>' : '')+'</div>'+
           '<span class="chev" aria-hidden="true">\u203A</span>';
         btn.onclick = () => openEdit(h.id);
@@ -3638,6 +3661,8 @@ function applyTheme(){
     b.setAttribute('aria-pressed', String(b.dataset.theme === state.theme)));
   document.querySelectorAll('#notesSeg button').forEach(b =>
     b.setAttribute('aria-pressed', String((b.dataset.notes === 'true') === !!state.notes)));
+  document.querySelectorAll('#blackSeg button').forEach(b =>
+    b.setAttribute('aria-pressed', String((b.dataset.black === 'true') === !!state.black)));
 }
 try{
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
@@ -3927,6 +3952,10 @@ async function cyclePeriod(){
   }
 }
 
+document.querySelectorAll('#blackSeg button').forEach(b => b.onclick = async () => {
+  state.black = b.dataset.black === 'true';
+  await save(); render(); applyTheme();
+});
 document.querySelectorAll('#notesSeg button').forEach(b => b.onclick = async () => {
   state.notes = b.dataset.notes === 'true';
   document.querySelectorAll('#notesSeg button').forEach(x =>

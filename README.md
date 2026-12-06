@@ -23,6 +23,25 @@ every empty month a stripe along the baseline that read as data.
 With fewer than two marks there is nothing to difference, so the card says
 when the first measurable month lands instead of drawing an empty chart.
 
+### Price blackout
+
+Settings → Appearance. `displayCur()` returns sats, and a `black` class on the
+root element puts away the unit picker, the price line and the change chip;
+per-row conversions, group percentages and the comparison-with-bitcoin lines
+are dropped in the render.
+
+What stays is anything that is not a valuation: sats, coin amounts, metal
+weights, the supply slice, stack progress, and a cash or metal balance as
+typed — that is a holding, not a price. The only percentages that survive are
+the supply slice, progress to target and an interest rate the user entered,
+all of which are checked by the suite.
+
+It never turns itself on. Hiding someone's position the moment it falls would
+be the app taking a view on the market, which it does nowhere else, and it
+would hide the figures exactly when they might matter. It is also one tap to
+leave: friction is a judgement about attention, a lock would be a judgement
+about the person.
+
 ### One scale
 
 Eighteen font sizes, six corner radii, thirteen letter-spacings and forty-odd
