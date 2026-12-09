@@ -2118,15 +2118,23 @@ function render(){
      picker is set to. */
   const bPx = p && p.btc ? p.btc[state.cur] : null;
   const xPx = p && p.xmr ? p.xmr[state.cur] : null;
-  const baseTotal = (bPx ? btcAmt*bPx : 0) + (xPx ? xmrAmt*xPx : 0) +
-    state.holdings.filter(isBal)
-      .reduce((sum,h) => sum + (valueOf(h, state.cur) || 0), 0);
-  const fiatText = (bPx || xPx) ? fiatFmt(baseTotal, state.cur) : null;
+  /* The aside measures whatever the headline measures. With sats leading,
+     the headline is the Bitcoin stack alone, so folding Monero and cash into
+     the money beside it prices a larger holding than the one on show — the
+     two figures then disagree and neither is wrong. Turn the headline back
+     to Total held and the aside widens with it. */
+  const leadSatsVal = bPx ? sats/1e8*bPx : 0;
+  const baseTotal = lead ? leadSatsVal
+    : (bPx ? btcAmt*bPx : 0) + (xPx ? xmrAmt*xPx : 0) +
+      state.holdings.filter(isBal)
+        .reduce((sum,h) => sum + (valueOf(h, state.cur) || 0), 0);
+  const fiatText = (lead ? bPx : (bPx || xPx)) ? fiatFmt(baseTotal, state.cur) : null;
   /* With sats as the headline the picker had nowhere to show itself. Gold,
      silver and months go on the aside beside the money; sats does not,
      since that is what the headline already says. */
-  const unitText = (cur !== state.cur && cur !== 'sats' && (btcPx || xmrPx))
-    ? fiatFmt(btcVal+xmrVal+cashVal, cur) + (METALS[cur] ? ' '+METALS[cur] : '')
+  const unitText = (cur !== state.cur && cur !== 'sats' && (lead ? btcPx : (btcPx || xmrPx)))
+    ? fiatFmt(lead ? sats/1e8*btcPx : btcVal+xmrVal+cashVal, cur) +
+      (METALS[cur] ? ' '+METALS[cur] : '')
     : null;
 
   if(lead){
@@ -2214,7 +2222,9 @@ function render(){
     ? (offline ? '<span class="warn">offline \u00B7 '+ago(p.at)+'</span>' : 'checked '+ago(p.at))
     : '';
 
-  const chg = priceChange(cur, btcAmt, xmrAmt, btcPx, xmrPx, cashVal);
+  /* Same scope as the headline: a Bitcoin figure moves by Bitcoin's change. */
+  const chg = lead ? priceChange(cur, sats/1e8, 0, btcPx, null, 0)
+    : priceChange(cur, btcAmt, xmrAmt, btcPx, xmrPx, cashVal);
   const per = PERIOD_WORD[state.period] || state.period;
   const chgEl = $('#chg');
   const periodBtn = '<button class="per" type="button" id="periodBtn" title="change '+per+

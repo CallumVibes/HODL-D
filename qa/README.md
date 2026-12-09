@@ -3,7 +3,7 @@
 Run the app in real Chrome via Playwright, against mocked upstreams.
 
     cd .. && python3 -m http.server 8731 &
-    for f in run run2 run3 run4 run5 run6 run7; do node $f.js || break; done
+    for f in run run2 run3 run4 run5 run6 run7 run8; do node $f.js || break; done
 
 - `run.js`  — boot in both themes, every unit, a full six-holding session,
               the migration of old watched wallets into typed amounts,
@@ -28,4 +28,7 @@ Run the app in real Chrome via Playwright, against mocked upstreams.
               any font size, letter-spacing, radius or inline margin that
               has wandered off the design scale.
 
-275 assertions. Every one must pass before a push.
+- `run8.js` — the sats headline and the money beside it measure the same
+              holding: Bitcoin alone while sats leads, everything under Total held.
+
+282 assertions. Every one must pass before a push.
