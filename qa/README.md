@@ -30,6 +30,7 @@ Run the app in real Chrome via Playwright, against mocked upstreams.
 
 - `run8.js` — the sats headline and the money beside it measure the same
               holding: Bitcoin alone while sats leads, everything under Total held;
-              and cash priced in sats moving with Bitcoin, not Monero.
+              cash priced in sats moving with Bitcoin, not Monero, and no
+              percentage on Bitcoin while it is priced in sats.
 
-287 assertions. Every one must pass before a push.
+298 assertions. Every one must pass before a push.

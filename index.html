@@ -2234,9 +2234,17 @@ function render(){
   const periodBtn = '<button class="per" type="button" id="periodBtn" title="change '+per+
     '" aria-label="Period: '+state.period+'. Tap to change.">'+state.period+'</button>';
 
+  /* Everything this card measures is bitcoin, and it is priced in bitcoin:
+     the figure can only ever be zero. Say why rather than show the zero,
+     and keep the period button so there is a way back to a unit that moves. */
+  const satsFlat = cur === 'sats' && (lead || (xmrAmt <= 0 && cashVal <= 0));
+
   if(!state.holdings.length || !p){
     chgEl.className = 'chg hidden';
     chgEl.innerHTML = '';
+  }else if(satsFlat){
+    chgEl.className = 'chg flat';
+    chgEl.innerHTML = '<span class="abs">a coin is a coin in sats</span>'+periodBtn;
   }else if(chg){
     const up = chg.pct > 0.005, down = chg.pct < -0.005;
     chgEl.className = 'chg ' + (up ? 'up' : down ? 'down' : 'flat');
@@ -2329,8 +2337,11 @@ function render(){
         : !rows.some(isMetal) ? 'Cash' : 'Cash \u0026 metal';
       head.innerHTML = '<h2>'+groupName+'</h2>' +
         /* A percentage is a price wearing a different hat: Monero's move is
-           against bitcoin, and cash's is too. None of them under blackout. */
-        (ac == null || state.black ? '' : chip(ac, 1)) +
+           against bitcoin, and cash's is too. None of them under blackout,
+           and none for bitcoin priced in sats — a coin is 100,000,000 sats
+           today, yesterday and next year, so the only figure that chip can
+           ever show is zero. */
+        (ac == null || state.black || satsOnly ? '' : chip(ac, 1)) +
         '<span class="tot">'+totText+'</span>';
       sec.appendChild(head);
 
