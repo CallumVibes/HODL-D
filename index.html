@@ -2024,17 +2024,8 @@ function unitPrice(unit){
 
 function assetChange(asset, cur, period){
   period = period || state.period || '24h';
-  /* Priced in sats, Bitcoin is flat by definition and Monero's move is its
-     move against Bitcoin. Derived, never fetched: CoinGecko's sats series
-     carries the same 1% drift as its sats rate. */
-  if(cur === 'sats'){
-    if(asset === 'BTC') return 0;
-    const base = state.cur;
-    const x = assetChange('XMR', base, period), b = assetChange('BTC', base, period);
-    if(x == null || b == null) return null;
-    const f = (1 + x/100)/(1 + b/100);
-    return isFinite(f) ? (f - 1)*100 : null;
-  }
+  /* Cash and metal first: they answer for themselves in any unit, sats
+     included, and the sats branch below has no figure for them. */
   if(asset === 'CASH'){
     const rows = state.holdings.filter(isBal);
     if(!rows.length) return null;
@@ -2048,6 +2039,19 @@ function assetChange(asset, cur, period){
       then += v/(1 + c/100);
     }
     return then > 0 ? (now - then)/then*100 : null;
+  }
+  /* Priced in sats, Bitcoin is flat by definition and Monero's move is its
+     move against Bitcoin. Derived, never fetched: CoinGecko's sats series
+     carries the same 1% drift as its sats rate. Only those two reach here:
+     cash and metal were answered above, and their move against Bitcoin is a
+     cash move, not Monero's. */
+  if(cur === 'sats'){
+    if(asset === 'BTC') return 0;
+    const base = state.cur;
+    const x = assetChange('XMR', base, period), b = assetChange('BTC', base, period);
+    if(x == null || b == null) return null;
+    const f = (1 + x/100)/(1 + b/100);
+    return isFinite(f) ? (f - 1)*100 : null;
   }
   /* months is a constant divisor, so its move is the underlying cash move */
   const cc = cur === 'months' ? (state.spend ? state.spend.cur : state.cur)

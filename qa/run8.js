@@ -45,6 +45,35 @@ console.log('\n[8b] Total held still counts everything');
   await ctx.close();
 }
 
+console.log('\n[8c] cash priced in sats moves with Bitcoin, not Monero');
+{
+  /* Mock: Bitcoin +2.1% in GBP, Monero -0.8%. Cash held in GBP buys
+     1/1.021 - 1 = -2.06% fewer sats. Monero against Bitcoin is -2.84%,
+     a different number \u2014 cash must not borrow it. */
+  const {ctx,page,errs} = await fresh(browser, { v:4, cur:'gbp', unit:'sats',
+    theme:'light', holdings:[
+      { id:'b1', asset:'BTC',  type:'manual', label:'Cold',   amount:BTC },
+      { id:'x1', asset:'XMR',  type:'manual', label:'Monero', amount:XMR },
+      { id:'c1', asset:'CASH', type:'cash',   label:'Savings', cur:'gbp', amount:300 }
+    ]});
+  t('boots clean priced in sats', errs.length===0, errs.join(' | '));
+  const v = await page.evaluate(() => ({
+    cash: assetChange('CASH','sats','24h'),
+    xmr:  assetChange('XMR','sats','24h'),
+    btc:  assetChange('BTC','sats','24h')
+  }));
+  t('cash in sats is its own move', Math.abs(v.cash - (1/1.021 - 1)*100) < 0.01, v.cash);
+  t('cash is not Monero\u2019s move against Bitcoin', Math.abs(v.cash - v.xmr) > 0.5,
+    'cash '+v.cash+' vs xmr '+v.xmr);
+  t('Bitcoin is flat in sats', v.btc === 0, v.btc);
+
+  const cashRow = await page.evaluate(() =>
+    [...document.querySelectorAll('#ledger .group')]
+      .map(g => g.textContent.replace(/\s+/g,' ')).find(x => /Cash/i.test(x)) || '');
+  t('the ledger shows that figure', /2\.1%/.test(cashRow), cashRow.slice(0,90));
+  await ctx.close();
+}
+
 await browser.close();
 const bad = results.filter(r=>!r.pass);
 console.log(bad.length ? '\n'+bad.length+' FAILED' : '\nall '+results.length+' passed');

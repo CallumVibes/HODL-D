@@ -29,6 +29,7 @@ Run the app in real Chrome via Playwright, against mocked upstreams.
               has wandered off the design scale.
 
 - `run8.js` — the sats headline and the money beside it measure the same
-              holding: Bitcoin alone while sats leads, everything under Total held.
+              holding: Bitcoin alone while sats leads, everything under Total held;
+              and cash priced in sats moving with Bitcoin, not Monero.
 
-282 assertions. Every one must pass before a push.
+287 assertions. Every one must pass before a push.
