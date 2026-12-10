@@ -74,6 +74,61 @@ console.log('\n[8c] cash priced in sats moves with Bitcoin, not Monero');
   await ctx.close();
 }
 
+console.log('\n[8d] bitcoin priced in sats shows no percentage');
+{
+  const {ctx,page,errs} = await fresh(browser, { v:4, cur:'gbp', unit:'sats',
+    theme:'light', holdings:[
+      { id:'b1', asset:'BTC',  type:'manual', label:'Cold',   amount:BTC },
+      { id:'x1', asset:'XMR',  type:'manual', label:'Monero', amount:XMR },
+      { id:'c1', asset:'CASH', type:'cash',   label:'Savings', cur:'gbp', amount:300 }
+    ]});
+  t('boots clean', errs.length===0, errs.join(' | '));
+  const chips = await page.evaluate(() =>
+    [...document.querySelectorAll('#ledger .group-head')].map(h => {
+      const c = h.querySelector('.chip');
+      return h.querySelector('h2').textContent + '=' + (c ? c.textContent.trim() : '');
+    }));
+  const bitcoin = chips.find(x => x.indexOf('Bitcoin=') === 0);
+  t('bitcoin has no chip in sats', bitcoin === 'Bitcoin=', bitcoin);
+  t('monero keeps its chip', chips.some(x => /^Monero=\S/.test(x)), chips.join(' '));
+  t('cash keeps its chip', chips.some(x => /^Cash=\S/.test(x)), chips.join(' '));
+
+  // the whole card is not bitcoin here, so it still carries a figure
+  const card = await page.textContent('#chg');
+  t('the card still shows a figure', /%/.test(card), card.replace(/\s+/g,' '));
+  await ctx.close();
+}
+{
+  // bitcoin alone, priced in bitcoin: the card says why instead of zero
+  const {ctx,page} = await fresh(browser, { v:4, cur:'gbp', unit:'sats', theme:'light',
+    holdings:[{ id:'b1', asset:'BTC', type:'manual', label:'Cold', amount:BTC }] });
+  const card = (await page.textContent('#chg')).replace(/\s+/g,' ');
+  t('no dead zero on the card', !/0\.00%/.test(card), card);
+  t('it says why', /a coin is a coin in sats/.test(card), card);
+  t('the period button survives', await page.isVisible('#periodBtn'));
+  await ctx.close();
+}
+{
+  // with sats leading, the card is bitcoin only whatever else is held
+  const {ctx,page} = await fresh(browser, { v:4, cur:'gbp', unit:'sats', satsLead:true,
+    theme:'light', holdings:[
+      { id:'b1', asset:'BTC', type:'manual', label:'Cold',   amount:BTC },
+      { id:'x1', asset:'XMR', type:'manual', label:'Monero', amount:XMR }] });
+  const card = (await page.textContent('#chg')).replace(/\s+/g,' ');
+  t('sats lead in sats says why too', /a coin is a coin in sats/.test(card), card);
+  await ctx.close();
+}
+{
+  // priced in pounds, nothing changes
+  const {ctx,page} = await fresh(browser, { v:4, cur:'gbp', theme:'light', holdings:[
+    { id:'b1', asset:'BTC', type:'manual', label:'Cold', amount:BTC }] });
+  const chip = await page.textContent('#ledger .group-head .chip');
+  const card = (await page.textContent('#chg')).replace(/\s+/g,' ');
+  t('bitcoin keeps its chip in pounds', /2\.1%/.test(chip), chip);
+  t('and the card its figure', /2\.10%/.test(card), card);
+  await ctx.close();
+}
+
 await browser.close();
 const bad = results.filter(r=>!r.pass);
 console.log(bad.length ? '\n'+bad.length+' FAILED' : '\nall '+results.length+' passed');
