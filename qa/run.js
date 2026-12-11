@@ -272,7 +272,7 @@ console.log('\n[6] the supply fixture, and a unit you name');
       ? c.label+':'+[...c.children].map(o=>o.value).join('+')
       : 'top:'+c.value));
   t('the picker is grouped by what a unit is',
-    shape.join(' ')==='top: Bitcoin:sats Metal:xau+xag Yours:months+custom',
+    shape.join(' ')==='top: Bitcoin:btc+sats Metal:xau+xag Yours:months+custom',
     shape.join(' '));
   t('a unit you name is offered', opts.includes('custom'), opts.join(','));
 
