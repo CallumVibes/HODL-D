@@ -749,10 +749,13 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
         cookies, not in a database, not in the offline cache, not in the address bar. That
         is checked by a test that searches every one of those for a known label and fails if
         it turns up anywhere but the one key. Settings → Your data erases it.</p>
-      <p class="notes"><b>Prices</b> come from CoinGecko. That request is the same for every
-        user of this app and carries nothing of yours — no amounts, no labels. The one
-        thing it used to give away was how far back to fetch price history, which pinpointed
-        the day you started a repeat buy; that is now rounded to a coarse step.</p>
+      <p class="notes"><b>Prices</b> come from CoinGecko, and carry nothing of yours — no
+        amounts, no labels, no addresses. The spot call asks for every currency at once, so
+        it is identical for every user whichever one you picked. The second call, the one
+        behind the 7d, 30d and 1y figures, can only ask for a single currency, so it names
+        the one you are reading in — three letters, and the only thing any of this says
+        about you. The other giveaway was how far back to fetch price history, which
+        pinpointed the day you started a repeat buy; that is now rounded to a coarse step.</p>
       <p class="notes loose"><b>CoinGecko still sees your IP address.</b>
         No app running on your phone can hide that, and a price request is the only one
         made. A VPN or Tor is the answer if that matters to you.</p>
@@ -929,6 +932,17 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
     </div>
 
     <div class="settle">
+      <p><b>Start the ledger again.</b> Clears every holding and every monthly
+        mark, and keeps the app as you set it up — your currency, living costs,
+        your own unit, the look. For when the figures are wrong rather than the
+        app. It cannot be undone.</p>
+      <div class="ghosts">
+        <button class="ghost oxide" id="clearBtn">Clear the ledger</button>
+      </div>
+      <p class="msg" id="clearMsg"></p>
+    </div>
+
+    <div class="settle">
       <p><b>Erase everything on this device.</b> Every holding, every monthly mark,
         every setting. It cannot be undone and there is nothing anywhere else to
         recover it from — only a backup file, if you made one.</p>
@@ -966,7 +980,7 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
     <div id="panelAbout" class="notes hidden">
 
     <p><b>Where it lives.</b> Everything you enter stays in this browser's storage on this device. There is no account and no server holding your figures. Clearing site data, or deleting the app, deletes them — so take a backup.</p>
-    <p><b>What leaves the device.</b> Nothing but a price request to CoinGecko, which is identical for every user of this app. No amount, label or address is ever sent anywhere.</p>
+    <p><b>What leaves the device.</b> Nothing but price requests to CoinGecko. No amount, label or address is ever sent anywhere — the most any of them says about you is the three-letter code of the currency you read prices in.</p>
     <p><b>Nothing is read off the chain.</b> HODL’D does not watch addresses. Every figure here is one you typed, which is why no address ever has to leave your phone.</p>
     <p><b>Never enter a seed phrase or private key here.</b> This app can only read public data. It cannot sign or send anything.</p>
     <p class="loose"><a href="./guide.html">The full guide</a> — what each kind of holding is for, how the monthly mark works, and what the app does underneath.</p>
@@ -3392,6 +3406,53 @@ $('#plainGo').onclick = async () => {
   keepMsg('Saved in the clear. Move it somewhere private and delete it from Downloads.', true);
 };
 
+/* Wrong figures are not a reason to set the app up again from nothing, so
+   this empties the ledger and leaves everything you chose in place. Two taps
+   and a dialog, the same as erase: what it throws away is just as gone. */
+let clearArmed = 0;
+function restClear(){
+  clearArmed = 0;
+  $('#clearBtn').textContent = 'Clear the ledger';
+}
+$('#clearBtn').onclick = async () => {
+  const el = $('#clearMsg');
+  const n = state.holdings.length;
+  if(!n && !(state.stack && state.stack.marks && state.stack.marks.length)){
+    el.className = 'msg';
+    el.textContent = 'Nothing to clear \u2014 the ledger is already empty.';
+    return;
+  }
+  if(Date.now() < clearArmed){
+    const stale = backupStale();
+    if(!confirm('Clear '+n+' holding'+(n === 1 ? '' : 's')+' and every monthly mark?'+
+      (stale ? '\n\nThe ledger has changed since your last backup, so this cannot be '+
+               'recovered.' : '')+'\n\nYour settings are kept. This cannot be undone.')){
+      restClear(); el.textContent = '';
+      return;
+    }
+    state.holdings = [];
+    state.stack = { marks:[] };
+    await save();
+    render();
+    restClear();
+    el.className = 'msg ok';
+    el.textContent = 'Ledger cleared. Your settings are as you left them.';
+    return;
+  }
+  clearArmed = Date.now() + 8000;
+  $('#clearBtn').textContent = 'Tap again to clear';
+  el.className = 'msg';
+  el.textContent = backupStale()
+    ? 'No current backup. Tap again within eight seconds and those figures are gone.'
+    : 'Tap again within eight seconds to confirm.';
+  setTimeout(() => {
+    if(Date.now() >= clearArmed){
+      restClear();
+      if(el.textContent.indexOf('eight seconds') > -1) el.textContent = '';
+    }
+  }, 8200);
+};
+
 /* Clearing site data in browser settings works too, but it also removes
    the install. This wipes what the app holds and leaves it installed. */
 let eraseArmed = 0;
@@ -3463,7 +3524,6 @@ async function applyBackup(d, envDate){
     let warn = 'This backup is '+days+' days old.\n\n';
     if(typed) warn += '\u2022 '+typed+' typed amount(s) will come back as they were then, '+
       'not as they are now.\n';
-    warn += '\u2022 Watched addresses refresh from the chain, so those will be current.\n';
     if(dca) warn += '\u2022 '+dca+' repeat buy(s) would accrue every scheduled buy since then, '+
       'whether or not you actually kept buying.\n';
     warn += '\nRestore anyway?';
@@ -3665,8 +3725,8 @@ function renderFlag(){
   if(!r){ el.className = 'flag hidden'; el.innerHTML = ''; return; }
   el.className = 'flag';
   el.innerHTML = 'Restored from a backup of '+dateText(r.from)+', '+r.days+
-    ' days old. Typed amounts and cash are as they were then \u2014 check them against '+
-    'your wallets. Watched addresses are current. Tap to clear this.';
+    ' days old. Every figure in it is as it was then \u2014 nothing refreshes itself, '+
+    'so check them against your wallets. Tap to clear this.';
   el.onclick = async () => { state.restored = null; await save(); render(); };
 }
 
