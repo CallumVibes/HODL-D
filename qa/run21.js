@@ -25,7 +25,7 @@ console.log('\n[21] priced in whole bitcoin');
   t('BTC is offered in the picker', opts.some(o => o.startsWith('btc:')), opts.join(' '));
   const grp = await page.$$eval('#cur optgroup',
     gs => gs.map(g => g.label+'='+[...g.children].map(o=>o.value).join(',')));
-  t('it sits under Bitcoin, before sats', grp.includes('Bitcoin=btc,sats'), grp.join(' | '));
+  t('three ways to write one unit', grp.includes('Bitcoin=btc,btcsign,sats'), grp.join(' | '));
 
   const head = await page.textContent('#fiat');
   t('headline is coins, not sats', /^0\.2[0-9]*/.test(head.trim()), head);
@@ -56,6 +56,20 @@ console.log('\n[21b] bitcoin only');
   await ctx.close();
 }
 
+console.log('\n[21d] the sign, in front');
+{
+  const {ctx,page,errs} = await fresh(browser, Object.assign({}, ONLY, {unit:'btcsign'}));
+  t('boots clean', errs.length===0, errs.join(' | '));
+  const head = (await page.textContent('#fiat')).trim();
+  t('the sign leads the figure', /^\u20BF\s*0\.1$/.test(head), JSON.stringify(head));
+  const sans = await page.$eval('#fiat .bsym', n => getComputedStyle(n).fontFamily);
+  t('the sign is set in the sans stack', /system-ui|Roboto|Arial|sans-serif/.test(sans), sans);
+  t('flat against itself, same as BTC',
+    /a coin is a coin in bitcoin/.test(await page.textContent('#chg')),
+    await page.textContent('#chg'));
+  await ctx.close();
+}
+
 console.log('\n[21c] tapping the total cycles through it');
 {
   const {ctx,page,errs} = await fresh(browser, { v:4, cur:'gbp', theme:'light', holdings:[
@@ -66,7 +80,11 @@ console.log('\n[21c] tapping the total cycles through it');
   t('first tap lands on bitcoin', /bitcoin/.test(first), first);
   await page.click('#fiat');
   await page.waitForTimeout(150);
-  t('second tap lands on sats', /sats/.test(await page.textContent('#unitHint')),
+  const second = (await page.textContent('#fiat')).trim();
+  t('second tap lands on the sign', /^\u20BF/.test(second), second);
+  await page.click('#fiat');
+  await page.waitForTimeout(150);
+  t('third tap lands on sats', /sats/.test(await page.textContent('#unitHint')),
     await page.textContent('#unitHint'));
   t('boots clean', errs.length===0, errs.join(' | '));
   await ctx.close();
