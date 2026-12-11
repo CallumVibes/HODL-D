@@ -152,6 +152,7 @@ body.locked{overflow:hidden}
 .supply span{display:block;font-size:var(--t1);letter-spacing:var(--ls2);text-transform:uppercase}
 .eyebrow em{font-style:normal;color:var(--accent-dim);margin-left:6px}
 .fiat .sym{color:var(--brass);font-weight:400}
+.bsym{font-family:var(--sans)}
 .chg{font-family:var(--mono);font-size:var(--t4);margin-top:var(--sp2);
   display:flex;align-items:baseline;gap:var(--sp2);flex-wrap:wrap}
 .chg .dir{font-weight:500;font-variant-numeric:tabular-nums}
@@ -1168,7 +1169,7 @@ const CUR_NAME = { gbp:'Pound sterling', usd:'US dollar', eur:'Euro', aud:'Austr
 const WHOLE_CUR = { jpy:1, krw:1, clp:1, vnd:1, idr:1, huf:1 };
 const METALS = { xau:'gold', xag:'silver' };
 const UNIT_NAME = { xau:'gold', xag:'silver', months:'months of costs', sats:'sats',
-  btc:'bitcoin',
+  btc:'bitcoin', btcsign:'bitcoin',
   };
 /* A unit you name yourself resolves at read time, so renaming it renames it
    everywhere at once. */
@@ -1180,10 +1181,11 @@ function unitName(u){
    the app, so the request stays identical whichever you have chosen. */
 const FIATS = ['gbp','usd','eur','aud','cad','chf','jpy','nzd',
                'zar','inr','brl','try','ars','ngn'];
-const UNITS = ['btc','sats','xau','xag','months','custom'];   /* not currencies */
-/* Bitcoin and sats are one unit wearing two sizes: both price coins in
-   coins, so every rule about what that means applies to the pair. */
-const isBtcUnit = v => v === 'sats' || v === 'btc';
+const UNITS = ['btc','btcsign','sats','xau','xag','months','custom'];  /* not currencies */
+/* Three ways of writing one unit: whole coins spelled out, whole coins
+   signed, and coins counted small. All three price coins in coins, so
+   every rule about what that means applies to the set. */
+const isBtcUnit = v => v === 'sats' || v === 'btc' || v === 'btcsign';
 
 /* What portion of the 21 million you hold. Not a unit to price things in \u2014
    it answers a question of its own and sits on the total card whatever the
@@ -1422,24 +1424,33 @@ function unitParts(n, cur){
   if(cur === 'sats') return { v:Math.round(n), dp:0, unit:'sats' };
   /* Eight places is a whole bitcoin counted to the sat, and no further.
      The zeros are then trimmed, so a tenth of a coin reads 0.1 rather
-     than 0.10000000 and a round coin reads 1. */
-  if(cur === 'btc') return { v:n, dp:8, unit:'\u20BF', trim:true };
+     than 0.10000000 and a round coin reads 1. Spelled BTC, because the
+     sign beside a long decimal is a glyph to squint at and three
+     letters are not. */
+  if(cur === 'btc') return { v:n, dp:8, unit:'BTC', trim:true };
+  /* The same figure, signed and in front, the way a wallet writes it. */
+  if(cur === 'btcsign') return { v:n, dp:8, unit:'\u20BF', trim:true, pre:true };
   if(cur === 'custom' && state.custom) return { v:n, dp:(Math.abs(n) < 10 ? 2 : 1),
     unit:state.custom.name };
   return null;
 }
+/* \u20BF set in the sans stack, which has the glyph. Everywhere it is used
+   as a sign rather than spelled out. */
+const BSYM = '<span class="bsym">\u20BF</span>';
 function partsFigure(p){
   const s = p.v.toLocaleString('en-GB',{minimumFractionDigits:p.dp,maximumFractionDigits:p.dp});
   return (p.trim && s.indexOf('.') > -1) ? s.replace(/0+$/,'').replace(/\.$/,'') : s;
 }
 function fiatFmt(n, cur){
   const p = unitParts(n, cur);
+  if(p && p.pre) return BSYM+partsFigure(p);
   if(p) return partsFigure(p)+
     (p.unit === '%' ? '' : ' ')+p.unit;   /* "1.19 %" is not how a percentage is written */
   return SYM[cur] + n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 function bigValue(n, cur){
   const p = unitParts(n, cur);
+  if(p && p.pre) return '<span class="sym bsym">'+p.unit+'</span>'+partsFigure(p);
   if(p) return partsFigure(p)+
     '<span class="sym">'+(p.unit === '%' ? '' : ' ')+p.unit+'</span>';
   return '<span class="sym">'+SYM[cur]+'</span>'+
@@ -1463,13 +1474,14 @@ function deriveSats(){
   const p = state.prices;
   if(!p || !p.btc) return;
   p.btc.sats = SATS;
-  p.btc.btc = 1;                         /* the same definition, whole */
+  p.btc.btc = p.btc.btcsign = 1;         /* the same definition, whole */
   delete p.btc.sats_24h_change;          /* nothing can move against itself */
   delete p.btc.btc_24h_change;
+  delete p.btc.btcsign_24h_change;
   const base = FIATS.find(c => p.btc[c] != null && p.xmr && p.xmr[c] != null);
   if(base && p.btc[base]){
     p.xmr.sats = p.xmr[base]/p.btc[base]*SATS;
-    p.xmr.btc  = p.xmr[base]/p.btc[base];
+    p.xmr.btc  = p.xmr.btcsign = p.xmr[base]/p.btc[base];
   }
 }
 
@@ -2213,7 +2225,7 @@ function render(){
   $('#splitC').style.width = (tot>0 ? cashVal/tot*100 : 0)+'%';
 
   const bits = [];
-  if(btcPx && cur !== 'btc') bits.push('\u20BF '+fiatFmt(btcPx,cur));
+  if(btcPx && cur !== 'btc' && cur !== 'btcsign') bits.push(BSYM+' '+fiatFmt(btcPx,cur));
   if(xmrPx) bits.push('\u0271 '+fiatFmt(xmrPx,cur));
   if(state.unit === 'months' && !state.spend)
     $('#prices').innerHTML = '<span class="warn">Set your living costs in Settings to price in months</span>';
@@ -2230,14 +2242,14 @@ function render(){
     const up = unitPrice(cur);
     if(own != null && cur !== 'months'){
       /* a sat is worth a small fraction of a penny; "£0.00" says nothing */
-      const bit = (unitName(cur) || cur)+' '+
+      const bit = escapeHtml(unitName(cur) || cur)+' '+
         (up && up >= 0.005 ? money(up, state.cur)+' ' : '')+
         (own >= 0 ? '\u2191' : '\u2193')+Math.abs(own).toFixed(1)+'% '+state.period;
       line += '   \u00B7   '+bit;
     }else if(cur === 'months'){
       line += '   \u00B7   same % as '+state.cur.toUpperCase()+', costs are fixed';
     }
-    $('#prices').textContent = line;
+    $('#prices').innerHTML = line;
   }
   $('#stamp').innerHTML = p
     ? (offline ? '<span class="warn">offline \u00B7 '+ago(p.at)+'</span>' : 'checked '+ago(p.at))
@@ -2262,7 +2274,7 @@ function render(){
   }else if(satsFlat){
     chgEl.className = 'chg flat';
     chgEl.innerHTML = '<span class="abs">a coin is a coin in '+
-      (cur === 'btc' ? 'bitcoin' : 'sats')+'</span>'+periodBtn;
+      (cur === 'sats' ? 'sats' : 'bitcoin')+'</span>'+periodBtn;
   }else if(chg){
     const up = chg.pct > 0.005, down = chg.pct < -0.005;
     chgEl.className = 'chg ' + (up ? 'up' : down ? 'down' : 'flat');
@@ -2288,7 +2300,7 @@ function render(){
   const note = $('#estNote');
   if(estB > 0 || estM > 0){
     const parts = [];
-    if(estB > 0) parts.push('\u007E\u20BF '+coinFmt(estB,8));
+    if(estB > 0) parts.push('\u007E'+BSYM+' '+coinFmt(estB,8));
     if(estM > 0) parts.push('\u007E\u0271 '+coinFmt(estM,6));
     note.innerHTML = 'includes <b>'+parts.join(' and ')+'</b> estimated from repeat buys';
     note.classList.remove('hidden');
@@ -2347,7 +2359,7 @@ function render(){
         /* In sats, "\u20BF 0.11541626 \u00b7 11,541,626 sats" is one number twice. */
         totText = fiatFmt(sum*px,cur);
       }else{
-        totText = (asset==='BTC'?'\u20BF ':'\u0271 ')+coinFmt(sum,8)+
+        totText = (asset==='BTC'?BSYM+' ':'\u0271 ')+coinFmt(sum,8)+
           (px ? ' \u00B7 '+fiatFmt(sum*px,cur) : '');
       }
       const groupName = asset !== 'CASH' ? (asset==='BTC'?'Bitcoin':'Monero')
@@ -2434,7 +2446,7 @@ function render(){
 }
 
 /* Currency lives in Settings; this only lists what to price against. */
-const UNIT_LABEL = { btc:'BTC \u20BF', xau:'GOLD', xag:'SILVER', sats:'SATS', months:'MONTHS' };
+const UNIT_LABEL = { btc:'BTC', btcsign:'\u20BF', xau:'GOLD', xag:'SILVER', sats:'SATS', months:'MONTHS' };
 /* Built on each render, because one of the labels is a word you chose. */
 function unitList(){
   return UNITS.map(u => ({ u:u, label: u === 'custom'
@@ -2446,7 +2458,7 @@ function unitList(){
    need you to set something up sat beside the five that do not. Grouped by
    what a unit actually is, in the order the total cycles through them. */
 const UNIT_GROUPS = [
-  ['Bitcoin', ['btc','sats']],
+  ['Bitcoin', ['btc','btcsign','sats']],
   ['Metal',   ['xau','xag']],
   ['Yours',   ['months','custom']]
 ];
