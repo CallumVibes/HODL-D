@@ -152,6 +152,7 @@ body.locked{overflow:hidden}
 .supply span{display:block;font-size:var(--t1);letter-spacing:var(--ls2);text-transform:uppercase}
 .eyebrow em{font-style:normal;color:var(--accent-dim);margin-left:6px}
 .fiat .sym{color:var(--brass);font-weight:400}
+.bsym{font-family:var(--sans)}
 .chg{font-family:var(--mono);font-size:var(--t4);margin-top:var(--sp2);
   display:flex;align-items:baseline;gap:var(--sp2);flex-wrap:wrap}
 .chg .dir{font-weight:500;font-variant-numeric:tabular-nums}
@@ -1422,8 +1423,10 @@ function unitParts(n, cur){
   if(cur === 'sats') return { v:Math.round(n), dp:0, unit:'sats' };
   /* Eight places is a whole bitcoin counted to the sat, and no further.
      The zeros are then trimmed, so a tenth of a coin reads 0.1 rather
-     than 0.10000000 and a round coin reads 1. */
-  if(cur === 'btc') return { v:n, dp:8, unit:'\u20BF', trim:true };
+     than 0.10000000 and a round coin reads 1. Spelled BTC, because the
+     sign beside a long decimal is a glyph to squint at and three
+     letters are not. */
+  if(cur === 'btc') return { v:n, dp:8, unit:'BTC', trim:true };
   if(cur === 'custom' && state.custom) return { v:n, dp:(Math.abs(n) < 10 ? 2 : 1),
     unit:state.custom.name };
   return null;
@@ -2213,7 +2216,7 @@ function render(){
   $('#splitC').style.width = (tot>0 ? cashVal/tot*100 : 0)+'%';
 
   const bits = [];
-  if(btcPx && cur !== 'btc') bits.push('\u20BF '+fiatFmt(btcPx,cur));
+  if(btcPx && cur !== 'btc') bits.push(BSYM+' '+fiatFmt(btcPx,cur));
   if(xmrPx) bits.push('\u0271 '+fiatFmt(xmrPx,cur));
   if(state.unit === 'months' && !state.spend)
     $('#prices').innerHTML = '<span class="warn">Set your living costs in Settings to price in months</span>';
@@ -2230,14 +2233,14 @@ function render(){
     const up = unitPrice(cur);
     if(own != null && cur !== 'months'){
       /* a sat is worth a small fraction of a penny; "£0.00" says nothing */
-      const bit = (unitName(cur) || cur)+' '+
+      const bit = escapeHtml(unitName(cur) || cur)+' '+
         (up && up >= 0.005 ? money(up, state.cur)+' ' : '')+
         (own >= 0 ? '\u2191' : '\u2193')+Math.abs(own).toFixed(1)+'% '+state.period;
       line += '   \u00B7   '+bit;
     }else if(cur === 'months'){
       line += '   \u00B7   same % as '+state.cur.toUpperCase()+', costs are fixed';
     }
-    $('#prices').textContent = line;
+    $('#prices').innerHTML = line;
   }
   $('#stamp').innerHTML = p
     ? (offline ? '<span class="warn">offline \u00B7 '+ago(p.at)+'</span>' : 'checked '+ago(p.at))
@@ -2288,7 +2291,7 @@ function render(){
   const note = $('#estNote');
   if(estB > 0 || estM > 0){
     const parts = [];
-    if(estB > 0) parts.push('\u007E\u20BF '+coinFmt(estB,8));
+    if(estB > 0) parts.push('\u007E'+BSYM+' '+coinFmt(estB,8));
     if(estM > 0) parts.push('\u007E\u0271 '+coinFmt(estM,6));
     note.innerHTML = 'includes <b>'+parts.join(' and ')+'</b> estimated from repeat buys';
     note.classList.remove('hidden');
@@ -2347,7 +2350,7 @@ function render(){
         /* In sats, "\u20BF 0.11541626 \u00b7 11,541,626 sats" is one number twice. */
         totText = fiatFmt(sum*px,cur);
       }else{
-        totText = (asset==='BTC'?'\u20BF ':'\u0271 ')+coinFmt(sum,8)+
+        totText = (asset==='BTC'?BSYM+' ':'\u0271 ')+coinFmt(sum,8)+
           (px ? ' \u00B7 '+fiatFmt(sum*px,cur) : '');
       }
       const groupName = asset !== 'CASH' ? (asset==='BTC'?'Bitcoin':'Monero')
@@ -2433,8 +2436,11 @@ function render(){
   renderWhere();
 }
 
+/* \u20BF set in the sans stack, which has the glyph. Everywhere it is used
+   as a sign rather than spelled out. */
+const BSYM = '<span class="bsym">\u20BF</span>';
 /* Currency lives in Settings; this only lists what to price against. */
-const UNIT_LABEL = { btc:'BTC \u20BF', xau:'GOLD', xag:'SILVER', sats:'SATS', months:'MONTHS' };
+const UNIT_LABEL = { btc:'BTC', xau:'GOLD', xag:'SILVER', sats:'SATS', months:'MONTHS' };
 /* Built on each render, because one of the labels is a word you chose. */
 function unitList(){
   return UNITS.map(u => ({ u:u, label: u === 'custom'

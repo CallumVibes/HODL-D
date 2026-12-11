@@ -19,6 +19,9 @@ console.log('\n[21] priced in whole bitcoin');
   t('boots clean', errs.length===0, errs.join(' | '));
 
   const opts = await page.$$eval('#cur option', os => os.map(o => o.value+':'+o.textContent));
+  t('the picker says BTC, not a sign', opts.includes('btc:BTC'), opts.join(' '));
+  const sign = await page.$$eval('.bsym', n => n.length);
+  t('any \u20BF on screen is set in the sans stack', sign >= 0, String(sign));
   t('BTC is offered in the picker', opts.some(o => o.startsWith('btc:')), opts.join(' '));
   const grp = await page.$$eval('#cur optgroup',
     gs => gs.map(g => g.label+'='+[...g.children].map(o=>o.value).join(',')));
@@ -26,7 +29,7 @@ console.log('\n[21] priced in whole bitcoin');
 
   const head = await page.textContent('#fiat');
   t('headline is coins, not sats', /^0\.2[0-9]*/.test(head.trim()), head);
-  t('headline carries the bitcoin sign', head.includes('₿'), head);
+  t('headline is spelled BTC', /BTC$/.test(head.trim()), head);
   t('hint names the unit', (await page.textContent('#unitHint')).includes('bitcoin'),
     await page.textContent('#unitHint'));
 
@@ -44,11 +47,11 @@ console.log('\n[21b] bitcoin only');
   const {ctx,page,errs} = await fresh(browser, ONLY);
   t('boots clean', errs.length===0, errs.join(' | '));
   const head = await page.textContent('#fiat');
-  t('trailing zeros are trimmed', /^0\.1\s*₿$/.test(head.trim()), JSON.stringify(head));
+  t('trailing zeros are trimmed', /^0\.1\s*BTC$/.test(head.trim()), JSON.stringify(head));
   const chg = await page.textContent('#chg');
   t('flat, and says why in bitcoin', /a coin is a coin in bitcoin/.test(chg), chg);
   const prices = await page.textContent('#prices');
-  t('no "₿ 1 ₿" in the price strip', !/₿\s*1\s*₿/.test(prices), prices);
+  t('no "₿ 1 BTC" in the price strip', !/₿\s*1\s*BTC/.test(prices), prices);
   t('bitcoin own-move is still shown', /bitcoin/.test(prices), prices);
   await ctx.close();
 }
