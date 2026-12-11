@@ -750,12 +750,15 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
         is checked by a test that searches every one of those for a known label and fails if
         it turns up anywhere but the one key. Settings → Your data erases it.</p>
       <p class="notes"><b>Prices</b> come from CoinGecko, and carry nothing of yours — no
-        amounts, no labels, no addresses. The spot call asks for every currency at once, so
-        it is identical for every user whichever one you picked. The second call, the one
-        behind the 7d, 30d and 1y figures, can only ask for a single currency, so it names
-        the one you are reading in — three letters, and the only thing any of this says
-        about you. The other giveaway was how far back to fetch price history, which
-        pinpointed the day you started a repeat buy; that is now rounded to a coarse step.</p>
+        amounts, no labels, no addresses. The spot call asks for all fourteen currencies at
+        once, so it reads the same whoever sends it, and today's move comes back with it.</p>
+      <p class="notes"><b>A week, a month or a year</b> is the one thing you can ask for that
+        needs a second call, and that call takes a single currency, so it names the one you
+        read in. Three letters — the only thing any request here says about you. It is not
+        sent while the card shows 24h, which is where it stays unless you move it, so for
+        most of the time nothing about your currency leaves at all. The other giveaway was
+        how far back to fetch price history, which pinpointed the day you started a repeat
+        buy; that is now rounded to a coarse step.</p>
       <p class="notes loose"><b>CoinGecko still sees your IP address.</b>
         No app running on your phone can hide that, and a price request is the only one
         made. A VPN or Tor is the answer if that matters to you.</p>
@@ -1822,8 +1825,16 @@ function changeCur(){
   return c;
 }
 
+/* The one request that could say anything about you, and the only reason
+   to make it is a period longer than a day. 24h rides along with the spot
+   call, which asks for all fourteen currencies at once and so reads the
+   same whoever sends it; this one takes a single vs_currency and therefore
+   names the currency you read in. So it is not sent while the card says
+   24h \u2014 which is where it sits unless you move it \u2014 and nothing about
+   your currency leaves the device until you ask for a week, a month or a
+   year. Then it goes, and the privacy screen says so. */
 async function fetchChanges(cur){
-  if(!cur) return false;
+  if(!cur || (state.period || '24h') === '24h') return false;
   try{
     const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency='+
       encodeURIComponent(cur)+'&ids=bitcoin,monero&price_change_percentage='+PERIODS.join(','),
