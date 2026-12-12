@@ -104,7 +104,7 @@ console.log('\n[8d] bitcoin priced in sats shows no percentage');
     holdings:[{ id:'b1', asset:'BTC', type:'manual', label:'Cold', amount:BTC }] });
   const card = (await page.textContent('#chg')).replace(/\s+/g,' ');
   t('no dead zero on the card', !/0\.00%/.test(card), card);
-  t('it says why', /a coin is a coin in sats/.test(card), card);
+  t('it says why', /1 BTC = 1 BTC/.test(card), card);
   t('the period button survives', await page.isVisible('#periodBtn'));
   await ctx.close();
 }
@@ -115,7 +115,7 @@ console.log('\n[8d] bitcoin priced in sats shows no percentage');
       { id:'b1', asset:'BTC', type:'manual', label:'Cold',   amount:BTC },
       { id:'x1', asset:'XMR', type:'manual', label:'Monero', amount:XMR }] });
   const card = (await page.textContent('#chg')).replace(/\s+/g,' ');
-  t('sats lead in sats says why too', /a coin is a coin in sats/.test(card), card);
+  t('sats leading says why too', /1 BTC = 1 BTC/.test(card), card);
   await ctx.close();
 }
 {

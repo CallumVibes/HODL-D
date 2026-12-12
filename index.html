@@ -2410,8 +2410,7 @@ function render(){
     chgEl.innerHTML = '';
   }else if(satsFlat){
     chgEl.className = 'chg flat';
-    chgEl.innerHTML = '<span class="abs">a coin is a coin in '+
-      (cur === 'sats' ? 'sats' : 'bitcoin')+'</span>'+periodBtn;
+    chgEl.innerHTML = '<span class="abs">1 BTC = 1 BTC</span>'+periodBtn;
   }else if(chg){
     const up = chg.pct > 0.005, down = chg.pct < -0.005;
     chgEl.className = 'chg ' + (up ? 'up' : down ? 'down' : 'flat');
