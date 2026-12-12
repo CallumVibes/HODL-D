@@ -33,7 +33,7 @@ console.log('\n[24] a full device still works, and says it is full');
 
   await page.selectOption('#cur','btcsign');
   await page.waitForTimeout(400);
-  t('and keeps working after that', /₿\s*0\.115/.test(await page.textContent('#fiat')),
+  t('and keeps working after that', /₿\s*\.115/.test(await page.textContent('#fiat')),
     await page.textContent('#fiat'));
 
   await page.evaluate(() => goto('diag'));

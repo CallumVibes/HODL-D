@@ -510,7 +510,7 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
       <button class="stackline hidden" id="stackLine" type="button"></button>
       <div class="chg hidden" id="chg"></div>
       <div class="coinline">
-        <span class="b">₿&nbsp;<b id="btcTot">0</b></span>
+        <span class="b"><span class="bsym">₿</span><b id="btcTot">0</b></span>
         <span class="m">ɱ&nbsp;<b id="xmrTot">0</b></span>
       </div>
       <p class="est-note hidden" id="estNote"></p>
@@ -1458,20 +1458,28 @@ function unitParts(n, cur){
 /* \u20BF set in the sans stack, which has the glyph. Everywhere it is used
    as a sign rather than spelled out. */
 const BSYM = '<span class="bsym">\u20BF</span>';
+/* \u20BF0.27122322 spends a whole character saying the amount is under one
+   coin, which the point already said. The sign takes the zero's place:
+   \u20BF.27122322. Only ahead of a point, so \u20BF1.5 and a flat \u20BF0 are left
+   alone, and a minus keeps its place at the front. */
+function dropLeadingZero(fig){
+  return fig.replace(/^(\u2212|-)?0\./, '$1.');
+}
 function partsFigure(p){
   const s = p.v.toLocaleString('en-GB',{minimumFractionDigits:p.dp,maximumFractionDigits:p.dp});
   return (p.trim && s.indexOf('.') > -1) ? s.replace(/0+$/,'').replace(/\.$/,'') : s;
 }
 function fiatFmt(n, cur){
   const p = unitParts(n, cur);
-  if(p && p.pre) return BSYM+partsFigure(p);
+  if(p && p.pre) return BSYM+dropLeadingZero(partsFigure(p));
   if(p) return partsFigure(p)+
     (p.unit === '%' ? '' : ' ')+p.unit;   /* "1.19 %" is not how a percentage is written */
   return SYM[cur] + n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 function bigValue(n, cur){
   const p = unitParts(n, cur);
-  if(p && p.pre) return '<span class="sym bsym">'+p.unit+'</span>'+partsFigure(p);
+  if(p && p.pre) return '<span class="sym bsym">'+p.unit+'</span>'+
+    dropLeadingZero(partsFigure(p));
   if(p) return partsFigure(p)+
     '<span class="sym">'+(p.unit === '%' ? '' : ' ')+p.unit+'</span>';
   return '<span class="sym">'+SYM[cur]+'</span>'+
@@ -2026,7 +2034,7 @@ function coinText(sats, plain){
     return Math.round(sats).toLocaleString('en-GB')+' sats';
   const p = unitParts(sats/SATS, u);
   const sign = plain ? '\u20BF' : BSYM;
-  return p.pre ? sign+partsFigure(p) : partsFigure(p)+' '+p.unit;
+  return p.pre ? sign+dropLeadingZero(partsFigure(p)) : partsFigure(p)+' '+p.unit;
 }
 const satsFmt = (n, plain) => (n < 0 ? '\u2212' : '+')+coinText(Math.abs(n), plain);
 
@@ -2237,7 +2245,7 @@ function render(){
     $('#supplyFig').textContent = slice;
     $('#supply').title = coinFmt(btcAmt,8)+' of 21,000,000 bitcoin';
   }
-  $('#btcTot').textContent = coinFmt(btcAmt,8);
+  $('#btcTot').textContent = dropLeadingZero(coinFmt(btcAmt,8));
   document.documentElement.classList.toggle('black', !!state.black);
   const setAside = state.black && state.holdings.some(isBal);
   $('#asideNote').classList.toggle('hidden', !setAside);
@@ -2329,7 +2337,7 @@ function render(){
   const note = $('#estNote');
   if(estB > 0 || estM > 0){
     const parts = [];
-    if(estB > 0) parts.push('\u007E'+BSYM+' '+coinFmt(estB,8));
+    if(estB > 0) parts.push('\u007E'+BSYM+dropLeadingZero(coinFmt(estB,8)));
     if(estM > 0) parts.push('\u007E\u0271 '+coinFmt(estM,6));
     note.innerHTML = 'includes <b>'+parts.join(' and ')+'</b> estimated from repeat buys';
     note.classList.remove('hidden');
@@ -2388,7 +2396,8 @@ function render(){
         /* In sats, "\u20BF 0.11541626 \u00b7 11,541,626 sats" is one number twice. */
         totText = fiatFmt(sum*px,cur);
       }else{
-        totText = (asset==='BTC'?BSYM+' ':'\u0271 ')+coinFmt(sum,8)+
+        totText = (asset==='BTC' ? BSYM+dropLeadingZero(coinFmt(sum,8))
+                                 : '\u0271 '+coinFmt(sum,8))+
           (px ? ' \u00B7 '+fiatFmt(sum*px,cur) : '');
       }
       const groupName = asset !== 'CASH' ? (asset==='BTC'?'Bitcoin':'Monero')

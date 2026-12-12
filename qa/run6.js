@@ -235,7 +235,7 @@ console.log('\n[17] update signal');
 
   /* What survives must be what you hold, not what it is worth. */
   t('the supply slice stays', await page.isVisible('#supply'));
-  t('coin amounts stay', /0\.0585/.test(seen), 'missing the BTC amount');
+  t('coin amounts stay', /\.0585/.test(seen), 'missing the BTC amount');
   t('weights stay', /2\.5 ozt/.test(seen), 'missing the metal weight');
   t('the stack progress stays', /sats to go/.test(seen));
   t('no comparison with bitcoin is drawn',
