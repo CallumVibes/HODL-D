@@ -71,27 +71,84 @@ console.log('\n[26b] a week of them answers 7d without asking anyone');
   await ctx.close();
 }
 
+console.log('\n[26d] a quarter, which only the kept days can answer');
+{
+  const ctx = await browser.newContext();
+  await routes(ctx);
+  const asked = [];
+  await ctx.route('**/*', async r => {
+    if(r.request().url().includes('coins/markets')) asked.push(r.request().url());
+    await r.fallback();
+  });
+  const page = await ctx.newPage();
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const snaps = {};
+  for(let d = 1; d <= 120; d++) snaps[iso(d)] = snap(20000, 100);
+  await page.addInitScript(s => { try{ localStorage.setItem('assay:v1', s); }catch(e){} },
+    JSON.stringify(SEED({ snaps, period:'90d' })));
+  await page.goto('http://localhost:8731/index.html', {waitUntil:'networkidle'});
+  await page.waitForTimeout(900);
+
+  t('90d is in the cycle', (await page.evaluate(() => PERIODS)).includes('90d'),
+    (await page.evaluate(() => PERIODS)).join(','));
+  const pct = await page.evaluate(() => assetChange('BTC','gbp','90d'));
+  const spot = await page.evaluate(() => state.prices.btc.gbp);
+  t('it is worked out on the device', pct != null, String(pct));
+  t('and it is the right sum', Math.abs(pct - (spot-20000)/20000*100) < 0.01, String(pct));
+  t('nothing is asked of CoinGecko, which has no 90d anyway',
+    asked.length === 0, asked.join(' | '));
+  t('the button says 90d', /90D/i.test(await page.textContent('#periodBtn')),
+    await page.textContent('#periodBtn'));
+  t('no errors', errs.length===0, errs.join(' | '));
+  await ctx.close();
+}
+
+console.log('\n[26e] without the days, a quarter asks nobody and says so');
+{
+  const ctx = await browser.newContext();
+  await routes(ctx);
+  const asked = [];
+  await ctx.route('**/*', async r => {
+    if(r.request().url().includes('coins/markets')) asked.push(r.request().url());
+    await r.fallback();
+  });
+  const page = await ctx.newPage();
+  await page.addInitScript(s => { try{ localStorage.setItem('assay:v1', s); }catch(e){} },
+    JSON.stringify(SEED({ period:'90d' })));
+  await page.goto('http://localhost:8731/index.html', {waitUntil:'networkidle'});
+  await page.waitForTimeout(900);
+  await page.evaluate(() => fetchChanges('gbp'));
+  await page.waitForTimeout(400);
+  t('it does not ask for what cannot be asked', asked.length === 0, asked.join(' | '));
+  t('and the card says it will fill in',
+    /no 90d figure yet/.test(await page.textContent('#chg')),
+    await page.textContent('#chg'));
+  await ctx.close();
+}
+
 console.log('\n[26c] what is kept stays small');
 {
   const {ctx,page} = await fresh(browser, SEED({}));
   await page.waitForTimeout(400);
-  const kept = await page.evaluate(iso14 => {
+  const kept = await page.evaluate(() => {
+    /* shaped like a real day: every currency the spot call returns */
+    const full = base => { const o = {}; SNAP_KEYS.forEach((c,i) => o[c] = base*(1+i/50)); return o; };
     const s = {};
     for(let d = 1; d <= 500; d++){
       const day = new Date(Date.now() - d*86400000).toISOString().slice(0,10);
-      s[day] = { btc:{gbp:30000}, xmr:{gbp:150} };
+      s[day] = { btc:full(30000.12), xmr:full(150.34) };
     }
     state.snaps = s;
     pruneSnaps();
     const days = Object.keys(state.snaps).sort();
     return { n:days.length, oldest:days[0], newest:days[days.length-1] };
   });
-  t('five hundred days prune to a manageable few', kept.n > 45 && kept.n < 70,
+  t('five hundred days prune to a manageable few', kept.n > 100 && kept.n < 125,
     JSON.stringify(kept));
   t('the oldest kept is inside fourteen months', kept.oldest >= iso(430), kept.oldest);
   t('and yesterday is still there', kept.newest === iso(1), kept.newest);
   const size = await page.evaluate(() => JSON.stringify(state.snaps).length);
-  t('and they weigh little', size < 40000, size+' bytes');
+  t('and a full year of them still weighs little', size < 150000, size+' bytes');
   await ctx.close();
 }
 
