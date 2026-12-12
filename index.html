@@ -2013,8 +2013,15 @@ function milestone(){
   };
 }
 
-const satsFmt = n => (n < 0 ? '\u2212' : '+') +
-  Math.abs(Math.round(n)).toLocaleString('en-GB') + ' sats';
+function coinText(sats, plain){
+  const u = displayCur();
+  if(!isBtcUnit(u) || u === 'sats')
+    return Math.round(sats).toLocaleString('en-GB')+' sats';
+  const p = unitParts(sats/SATS, u);
+  const sign = plain ? '\u20BF' : BSYM;
+  return p.pre ? sign+partsFigure(p) : partsFigure(p)+' '+p.unit;
+}
+const satsFmt = (n, plain) => (n < 0 ? '\u2212' : '+')+coinText(Math.abs(n), plain);
 
 /* Never render a missing label as "undefined". */
 function labelOf(h){
@@ -2541,7 +2548,7 @@ function renderMark(){
   if(d.only){
     el.innerHTML = '<span class="eyebrow">Stacking from ' + dateText(d.mark.due) + '</span>' +
       '<span class="big"><span class="flat">' +
-      Math.round(d.mark.sats).toLocaleString('en-GB') + ' sats</span><em>baseline</em></span>' +
+      coinText(d.mark.sats) + '</span><em>baseline</em></span>' +
       '<p class="note">The first comparison lands ' + dateText(nextMark(d.mark.due)) +
       '. If you know what you held then, correct it here.</p>';
   }else{
@@ -2613,7 +2620,7 @@ function renderYearReview(){
     const up = c.d > 0 ? Math.max(1, Math.round(c.d/peak*UP)) : 0;
     const down = c.d < 0 ? Math.max(1, Math.round(-c.d/peak*DOWN)) : 0;
     return '<div class="year-col'+(c.live ? ' live' : '')+(m === 0 ? ' turn' : '')+
-      '" title="'+escapeHtml(MONTH_3[m]+' '+d.getUTCFullYear()+': '+satsFmt(c.d)+
+      '" title="'+escapeHtml(MONTH_3[m]+' '+d.getUTCFullYear()+': '+satsFmt(c.d, true)+
         (c.live ? ', so far' : ''))+'">'+
       '<div class="yb-pos" style="height:'+UP+'px"><i style="height:'+up+'px"></i></div>'+
       (DOWN ? '<div class="yb-neg base" style="height:'+DOWN+'px"><i style="height:'+down+'px"></i></div>'
@@ -2648,12 +2655,12 @@ function renderStackPanel(){
 
   if(marks.length){
     const last = marks[marks.length-1];
-    rows.push({ when:'Now', sub:Math.round(now).toLocaleString('en-GB') + ' sats',
+    rows.push({ when:'Now', sub:coinText(now),
       d:now - last.sats });
   }
   for(let i = marks.length - 1; i > 0; i--){
     rows.push({ when:dateText(marks[i].due),
-      sub:Math.round(marks[i].sats).toLocaleString('en-GB') + ' sats' +
+      sub:coinText(marks[i].sats) +
         (marks[i].at !== marks[i].due ? ' \u00b7 taken ' + dateText(marks[i].at) : ''),
       d:marks[i].sats - marks[i-1].sats });
   }
