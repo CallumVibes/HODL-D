@@ -537,6 +537,8 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
 
   <button class="flag soft hidden" id="updateFlag" type="button"></button>
 
+  <button class="flag hidden" id="saveFlag" type="button"></button>
+
   <button class="note-card hidden" id="noteCard" type="button"></button>
 
 </div>
@@ -1148,7 +1150,12 @@ const store = (() => {
    not stop the page, so a refresh already in flight would otherwise put
    the whole ledger back from memory a moment after it was wiped. */
 let erasing = false;
-async function save(){ if(erasing) return; await store.set(state); }
+let saveErr = null;
+async function save(){
+  if(erasing) return true;
+  try{ await store.set(state); saveErr = null; return true; }
+  catch(e){ saveErr = (e && e.name) || 'error'; return false; }
+}
 
 /* Persistent storage. Without it a browser may evict localStorage to
    reclaim space, and iOS clears it after ~7 days of not opening a site
@@ -2315,6 +2322,7 @@ function render(){
   renderMark();
   renderFlag();
   renderBackupFlag();
+  renderSaveFlag();
   renderNote();
 
   const estB = estimatedIn('BTC'), estM = estimatedIn('XMR');
@@ -3740,6 +3748,20 @@ function renderFlag(){
 /* Everything lives on one device. Nothing here is recoverable from a
    server, because there is no server \u2014 so the only honest safety net is
    a file, and nobody writes one unprompted. */
+/* Loud, because what is on screen is now the only copy: it is in memory
+   and it goes when the app closes. */
+function renderSaveFlag(){
+  const el = $('#saveFlag');
+  if(!saveErr){ el.className = 'flag hidden'; el.innerHTML = ''; return; }
+  el.className = 'flag';
+  el.innerHTML = saveErr === 'QuotaExceededError'
+    ? '<b>This device is out of room, so nothing is being saved.</b> What you '+
+      'change now lasts until the app closes. Tap for diagnostics.'
+    : '<b>Changes are not being saved on this device.</b> What you change now '+
+      'lasts until the app closes. Tap for diagnostics.';
+  el.onclick = () => goto('diag');
+}
+
 const DAY = 86400000;
 function renderBackupFlag(){
   const el = $('#backupFlag');
@@ -3912,6 +3934,16 @@ async function runDiagnostics(){
     line(shellCached ? 'pass' : 'warn', 'Offline copy',
       shellCached ? mine.join(', ') : (mine.length ? 'cache present, shell missing' : 'nothing cached yet'));
   }catch(e){ line('fail', 'Offline copy', 'cache unavailable'); }
+
+  try{
+    const raw = store.kind === 'local' ? (localStorage.getItem(KEY) || '') : '';
+    const kb = raw ? Math.round(raw.length/1024) : 0;
+    line(saveErr ? 'fail' : 'pass', 'Saving',
+      saveErr ? 'last save failed \u2014 '+saveErr : 'working'+(kb ? ' \u2014 '+kb+' KB' : ''));
+  }catch(e){ line('warn', 'Saving', 'could not be checked'); }
+
+  line('pass', 'Priced in', (state.unit || '(currency)')+' \u2192 '+displayCur()+
+    ', ready: '+['btc','btcsign','sats'].filter(unitReady).join(' '));
 
   /* "I merged it and nothing changed" is answered here: what this app is
      running, against what the server is handing out. They differ whenever
