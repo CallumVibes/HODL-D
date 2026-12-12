@@ -59,7 +59,6 @@ for(const u of ['', 'btc', 'btcsign', 'sats', 'xau', 'xag', 'custom']){
   await page.evaluate(x => setUnit(x || state.cur), u);
   await page.waitForTimeout(120);
 }
-for(let i = 0; i < 4; i++){ await page.evaluate(() => cyclePeriod()); await page.waitForTimeout(120); }
 for(const scr of ['add','stack','cur','spend','own','look','priv','data','diag','about']){
   await page.evaluate(s => goto(s), scr);
   await page.waitForTimeout(140);
@@ -126,6 +125,23 @@ const ref = await page.$eval('meta[name="referrer"]', m => m.content).catch(() =
 t('the referrer is never sent', ref === 'no-referrer', ref);
 const ext = await page.$$eval('a[href^="http"]', as => as.map(a => a.href));
 t('no off-site link on the main screen', ext.length === 0, ext.join(' | '));
+
+/* phase one is over: everything above happened with the card on 24h */
+const marketsSeen = () => seen.filter(r => r.url.includes('coins/markets'));
+t('on 24h, nothing that names your currency is sent', marketsSeen().length === 0,
+  marketsSeen().map(r => r.url).join(' | '));
+
+/* phase two: ask for a week, a month, a year, with no days kept to answer from */
+await page.evaluate(() => { state.snaps = {}; });
+for(let i = 0; i < 4; i++){
+  await page.evaluate(() => cyclePeriod());
+  await page.waitForTimeout(400);
+}
+t('asking for a longer period does send it', marketsSeen().length > 0,
+  String(marketsSeen().length));
+t('and even then it is only the currency, never a figure',
+  marketsSeen().every(u => /vs_currency=[a-z]{3}&ids=bitcoin,monero/.test(u.url)),
+  marketsSeen().map(r => r.url)[0]);
 
 console.log('\nrequests made: '+[...new Set(seen.map(r => new URL(r.url).host))].join(', '));
 

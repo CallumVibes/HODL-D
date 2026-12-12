@@ -752,12 +752,18 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
         is checked by a test that searches every one of those for a known label and fails if
         it turns up anywhere but the one key. Settings → Your data erases it.</p>
       <p class="notes"><b>Prices</b> come from CoinGecko, and carry nothing of yours — no
-        amounts, no labels, no addresses. The spot call asks for every currency at once, so
-        it is identical for every user whichever one you picked. The second call, the one
-        behind the 7d, 30d and 1y figures, can only ask for a single currency, so it names
-        the one you are reading in — three letters, and the only thing any of this says
-        about you. The other giveaway was how far back to fetch price history, which
-        pinpointed the day you started a repeat buy; that is now rounded to a coarse step.</p>
+        amounts, no labels, no addresses. The spot call asks for all fourteen currencies at
+        once, so it reads the same whoever sends it, and today's move comes back with it.</p>
+      <p class="notes loose"><b>A week, a month or a year</b> is the one thing you can ask
+        for that the spot call cannot answer, and the call that can takes a single currency,
+        so it names the one you read in. Three letters — the only thing any request here
+        says about you. It goes unsent while the card shows 24h, which is where it stays
+        unless you move it. And each day's spot is now kept on the device, so after a week
+        this app answers 7d from its own records, after a month 30d, after a year 1y, and
+        stops asking at all. Nothing extra is fetched to do it: the days kept are the
+        answers already given to the call that says nothing.</p>
+      <p class="notes loose"><b>How far back</b> to fetch price history for a repeat buy
+        used to pinpoint the day you started one; that is rounded to a coarse step.</p>
       <p class="notes loose"><b>CoinGecko still sees your IP address.</b>
         No app running on your phone can hide that, and a price request is the only one
         made. A VPN or Tor is the answer if that matters to you.</p>
@@ -1777,6 +1783,75 @@ function mergePrices(next, partial){
 }
 
 let lastPriceFetch = 0;
+/* The spot call asks for every currency at once and so says nothing about
+   anyone. Keeping each day's answer turns that one anonymous request into
+   the 7d, 30d and 1y figures, which otherwise need a second call that can
+   only name one currency. Nothing new leaves the device; what left anyway
+   is simply kept. */
+const SNAP_KEYS = FIATS.concat(['xau','xag']);
+const isoAgo = n => isoOf(new Date(Date.now() - n*86400000));
+
+function recordSnap(){
+  const p = state.prices;
+  if(!p || !p.btc || !p.xmr) return;
+  const take = src => {
+    const o = {};
+    SNAP_KEYS.forEach(c => { if(typeof src[c] === 'number' && src[c] > 0) o[c] = src[c]; });
+    return o;
+  };
+  if(!state.snaps) state.snaps = {};
+  state.snaps[todayISO()] = { btc:take(p.btc), xmr:take(p.xmr) };
+  pruneSnaps();
+}
+
+/* Every day for the last six weeks answers a week and a month. Before
+   that, one a month answers a year \u2014 a year of history for the weight of
+   a fortnight of it. */
+function pruneSnaps(){
+  const s = state.snaps;
+  if(!s) return;
+  const daily = isoAgo(45), oldest = isoAgo(430), lastOfMonth = {};
+  Object.keys(s).sort().forEach(d => { if(d < daily) lastOfMonth[d.slice(0,7)] = d; });
+  Object.keys(s).forEach(d => {
+    if(d < oldest || (d < daily && lastOfMonth[d.slice(0,7)] !== d)) delete s[d];
+  });
+}
+
+const PERIOD_DAYS = { '7d':7, '30d':30, '1y':365 };
+/* The nearest kept day to the one wanted, within a window too narrow to
+   flatter the figure. Outside it this says nothing and the network
+   answers instead. */
+function snapNear(days, tol){
+  const s = state.snaps;
+  if(!s) return null;
+  const want = Date.parse(isoAgo(days));
+  let best = null, gap = Infinity;
+  for(const d in s){
+    const g = Math.abs(Date.parse(d) - want);
+    if(g < gap){ gap = g; best = s[d]; }
+  }
+  return gap <= tol*86400000 ? best : null;
+}
+function localChange(asset, cur, period){
+  const days = PERIOD_DAYS[period];
+  if(!days || !state.prices) return null;
+  const k = asset === 'BTC' ? 'btc' : 'xmr';
+  const now = state.prices[k] ? state.prices[k][cur] : null;
+  const snap = snapNear(days, days <= 7 ? 2 : days <= 30 ? 4 : 14);
+  const then = snap && snap[k] ? snap[k][cur] : null;
+  if(!now || !then) return null;
+  const pct = (now - then)/then*100;
+  return isFinite(pct) ? pct : null;
+}
+/* Whether the device can answer for itself, and so leave the one request
+   that names a currency unsent. */
+function haveLocal(cur, period){
+  if(!PERIOD_DAYS[period]) return false;
+  const needXmr = state.holdings.some(h => h.asset === 'XMR');
+  return localChange('BTC', cur, period) != null &&
+    (!needXmr || localChange('XMR', cur, period) != null);
+}
+
 async function fetchPrices(force){
   /* CoinGecko's free tier is easily tripped: a refresh can already mean a
      price call, a changes call and a history call. Don't add to it. */
@@ -1788,6 +1863,7 @@ async function fetchPrices(force){
     const d = await r.json();
     if(!d.bitcoin || !d.monero) throw new Error('incomplete');
     mergePrices({ btc:d.bitcoin, xmr:d.monero }, false);
+    recordSnap();
     lastPriceFetch = Date.now();
     return true;
   }catch(e){}
@@ -1847,8 +1923,15 @@ function changeCur(){
   return c;
 }
 
+/* The only request that can say anything about you, so it is made as
+   rarely as it can be. 24h rides along with the spot call, which asks for
+   all fourteen currencies at once and reads the same whoever sends it, so
+   nothing is needed here at all; and once enough days have been kept, the
+   longer periods are answered from them. What is left is the first weeks
+   of a new install asking for a week, a month or a year. */
 async function fetchChanges(cur){
-  if(!cur) return false;
+  if(!cur || (state.period || '24h') === '24h') return false;
+  if(haveLocal(cur, state.period)) return false;
   try{
     const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency='+
       encodeURIComponent(cur)+'&ids=bitcoin,monero&price_change_percentage='+PERIODS.join(','),
@@ -2132,8 +2215,11 @@ function assetChange(asset, cur, period){
   const cc = cur === 'months' ? (state.spend ? state.spend.cur : state.cur)
            : cur === 'custom' ? (state.custom ? state.custom.cur : state.cur) : cur;
   const k = asset === 'BTC' ? 'btc' : 'xmr';
-  const box = state.changes && state.changes[cc];
-  let v = (box && box[k]) ? box[k][period] : null;
+  let v = localChange(asset, cc, period);
+  if(v == null){
+    const box = state.changes && state.changes[cc];
+    v = (box && box[k]) ? box[k][period] : null;
+  }
   if(v == null && period === '24h' && state.prices){
     const src = state.prices[k];               /* the cheap 24h figure */
     v = src ? src[cc+'_24h_change'] : null;
@@ -3995,6 +4081,14 @@ async function runDiagnostics(){
     line(saveErr ? 'fail' : 'pass', 'Saving',
       saveErr ? 'last save failed \u2014 '+saveErr : 'working'+(kb ? ' \u2014 '+kb+' KB' : ''));
   }catch(e){ line('warn', 'Saving', 'could not be checked'); }
+
+  const kept = Object.keys(state.snaps || {}).length;
+  const answers = ['7d','30d','1y'].filter(pd => haveLocal(changeCur(), pd));
+  line(kept ? 'pass' : 'warn', 'Days kept',
+    kept ? kept+' \u2014 '+(answers.length
+      ? 'answers '+answers.join(', ')+' without asking'
+      : 'not enough yet to answer a week')
+      : 'none yet \u2014 one is kept each time prices load');
 
   line('pass', 'Priced in', (state.unit || '(currency)')+' \u2192 '+displayCur()+
     ', ready: '+['btc','btcsign','sats'].filter(unitReady).join(' '));
