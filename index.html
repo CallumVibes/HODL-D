@@ -1247,8 +1247,11 @@ function supplyText(btc){
 }
 const isUnit = v => UNITS.indexOf(v) > -1;
 const isFiat = v => FIATS.indexOf(v) > -1;
-const PERIODS = ['24h','7d','30d','1y'];
-const PERIOD_WORD = { '24h':'today', '7d':'this week', '30d':'this month', '1y':'this year' };
+const PERIODS = ['24h','7d','30d','90d','1y'];
+/* what the markets call can be asked for; 90d is ours alone */
+const API_PERIODS = ['24h','7d','30d','1y'];
+const PERIOD_WORD = { '24h':'today', '7d':'this week', '30d':'this month',
+  '90d':'this quarter', '1y':'this year' };
 const OZ_G = 31.1034768;   /* one troy ounce, in grams */
 
 /* Metal is held by weight and stored in troy ounces, whatever it was typed
@@ -1804,20 +1807,20 @@ function recordSnap(){
   pruneSnaps();
 }
 
-/* Every day for the last six weeks answers a week and a month. Before
-   that, one a month answers a year \u2014 a year of history for the weight of
-   a fortnight of it. */
+/* Every day for the last hundred answers a week, a month and a quarter to
+   the day. Before that, one a month answers a year \u2014 a year of history
+   for the weight of a few weeks of it. */
 function pruneSnaps(){
   const s = state.snaps;
   if(!s) return;
-  const daily = isoAgo(45), oldest = isoAgo(430), lastOfMonth = {};
+  const daily = isoAgo(100), oldest = isoAgo(430), lastOfMonth = {};
   Object.keys(s).sort().forEach(d => { if(d < daily) lastOfMonth[d.slice(0,7)] = d; });
   Object.keys(s).forEach(d => {
     if(d < oldest || (d < daily && lastOfMonth[d.slice(0,7)] !== d)) delete s[d];
   });
 }
 
-const PERIOD_DAYS = { '7d':7, '30d':30, '1y':365 };
+const PERIOD_DAYS = { '7d':7, '30d':30, '90d':90, '1y':365 };
 /* The nearest kept day to the one wanted, within a window too narrow to
    flatter the figure. Outside it this says nothing and the network
    answers instead. */
@@ -1837,7 +1840,7 @@ function localChange(asset, cur, period){
   if(!days || !state.prices) return null;
   const k = asset === 'BTC' ? 'btc' : 'xmr';
   const now = state.prices[k] ? state.prices[k][cur] : null;
-  const snap = snapNear(days, days <= 7 ? 2 : days <= 30 ? 4 : 14);
+  const snap = snapNear(days, days <= 7 ? 2 : days <= 30 ? 4 : days <= 90 ? 5 : 14);
   const then = snap && snap[k] ? snap[k][cur] : null;
   if(!now || !then) return null;
   const pct = (now - then)/then*100;
@@ -1931,10 +1934,11 @@ function changeCur(){
    of a new install asking for a week, a month or a year. */
 async function fetchChanges(cur){
   if(!cur || (state.period || '24h') === '24h') return false;
+  if(API_PERIODS.indexOf(state.period) === -1) return false;   /* 90d is ours */
   if(haveLocal(cur, state.period)) return false;
   try{
     const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency='+
-      encodeURIComponent(cur)+'&ids=bitcoin,monero&price_change_percentage='+PERIODS.join(','),
+      encodeURIComponent(cur)+'&ids=bitcoin,monero&price_change_percentage='+API_PERIODS.join(','),
       {cache:'no-store'});
     if(!r.ok) throw new Error(r.status);
     const rows = await r.json();
@@ -1943,7 +1947,7 @@ async function fetchChanges(cur){
     rows.forEach(row => {
       const k = row.id === 'bitcoin' ? 'btc' : row.id === 'monero' ? 'xmr' : null;
       if(!k) return;
-      PERIODS.forEach(p => {
+      API_PERIODS.forEach(p => {
         const v = row['price_change_percentage_'+p+'_in_currency'];
         if(v != null && isFinite(v)) out[k][p] = v;
       });
@@ -2423,7 +2427,9 @@ function render(){
        would be no way back to a period that does have one. */
     chgEl.className = 'chg flat';
     chgEl.innerHTML = '<span class="dir">\u2014</span>'+
-      '<span class="abs">no '+state.period+' figure yet</span>'+periodBtn;
+      '<span class="abs">no '+state.period+' figure yet'+
+      (state.period === '90d' ? ' \u2014 kept day by day, so it fills in'
+                              : '')+'</span>'+periodBtn;
   }
   if($('#periodBtn')) $('#periodBtn').onclick = cyclePeriod;
 
@@ -4082,7 +4088,7 @@ async function runDiagnostics(){
   }catch(e){ line('warn', 'Saving', 'could not be checked'); }
 
   const kept = Object.keys(state.snaps || {}).length;
-  const answers = ['7d','30d','1y'].filter(pd => haveLocal(changeCur(), pd));
+  const answers = ['7d','30d','90d','1y'].filter(pd => haveLocal(changeCur(), pd));
   line(kept ? 'pass' : 'warn', 'Days kept',
     kept ? kept+' \u2014 '+(answers.length
       ? 'answers '+answers.join(', ')+' without asking'
