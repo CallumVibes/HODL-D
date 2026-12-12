@@ -83,6 +83,35 @@ console.log('\n[21d] the sign, in front');
   await ctx.close();
 }
 
+console.log('\n[21e] with the stack leading the card');
+{
+  const {ctx,page,errs} = await fresh(browser, { v:4, cur:'gbp', theme:'light',
+    satsLead:true, unit:'sats',
+    holdings:[{ id:'b1', asset:'BTC', type:'manual', label:'Cold', amount:0.11596583 }]});
+  await page.waitForTimeout(400);
+  t('sats read as sats', /^11,596,583 sats$/.test((await page.textContent('#fiat')).trim()),
+    await page.textContent('#fiat'));
+  await page.selectOption('#cur','btc');
+  await page.waitForTimeout(350);
+  t('the stack follows the picker to BTC',
+    /^0\.11596583 BTC$/.test((await page.textContent('#fiat')).trim()),
+    await page.textContent('#fiat'));
+  await page.selectOption('#cur','btcsign');
+  await page.waitForTimeout(350);
+  t('and to the sign', /^\u20BF11,596,583$/.test((await page.textContent('#fiat')).trim()),
+    await page.textContent('#fiat'));
+  t('the eyebrow still says what it is',
+    (await page.textContent('#totalLabel')).trim() === 'Stacked',
+    await page.textContent('#totalLabel'));
+  await page.selectOption('#cur','xau');
+  await page.waitForTimeout(350);
+  t('anything that is not a coin leaves it in sats',
+    /sats$/.test((await page.textContent('#fiat')).trim()),
+    await page.textContent('#fiat'));
+  t('boots clean', errs.length===0, errs.join(' | '));
+  await ctx.close();
+}
+
 console.log('\n[21c] tapping the total cycles through it');
 {
   const {ctx,page,errs} = await fresh(browser, { v:4, cur:'gbp', theme:'light', holdings:[

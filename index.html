@@ -2216,7 +2216,12 @@ function render(){
     : null;
 
   if(lead){
-    $('#fiat').innerHTML = sats.toLocaleString('en-GB')+'<span class="sym"> sats</span>';
+    /* The headline is the stack, and the stack is coins, so it is written
+       in whichever of the three the picker is set to: sats, BTC spelled
+       out, or the sign. Anything that is not a coin leaves it in sats,
+       which is what a stack leading the card means. */
+    const leadCur = isBtcUnit(cur) ? cur : 'sats';
+    $('#fiat').innerHTML = bigValue(leadCur === 'btc' ? sats/SATS : sats, leadCur);
     $('#totalLabel').textContent = 'Stacked';
     $('#unitHint').textContent = '';
   }else{
