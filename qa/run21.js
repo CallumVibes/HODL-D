@@ -61,18 +61,18 @@ console.log('\n[21d] the sign, in front');
   const {ctx,page,errs} = await fresh(browser, Object.assign({}, ONLY, {unit:'btcsign'}));
   t('boots clean', errs.length===0, errs.join(' | '));
   const head = (await page.textContent('#fiat')).trim();
-  t('the sign leads the figure, in the zero\'s place', /^\u20BF\s*\.1$/.test(head),
-    JSON.stringify(head));
+  t('the sign leads a count of sats', /^₿10,000,000$/.test(head), JSON.stringify(head));
   const sans = await page.$eval('#fiat .bsym', n => getComputedStyle(n).fontFamily);
   t('the sign is set in the sans stack', /system-ui|Roboto|Arial|sans-serif/.test(sans), sans);
+  t('no point ever follows the sign', head.indexOf('₿.') === -1, head);
   await page.evaluate(() => { state.holdings[0].amount = 1.5; render(); });
   await page.waitForTimeout(150);
-  t('a coin and a half keeps its one', /^\u20BF1\.5$/.test((await page.textContent('#fiat')).trim()),
+  t('a coin and a half is counted small too',
+    /^₿150,000,000$/.test((await page.textContent('#fiat')).trim()),
     await page.textContent('#fiat'));
   await page.evaluate(() => { state.holdings[0].amount = 0; render(); });
   await page.waitForTimeout(150);
-  t('and nothing is \u20BF0, not a bare sign',
-    /^\u20BF0$/.test((await page.textContent('#fiat')).trim()),
+  t('and nothing is ₿0', /^₿0$/.test((await page.textContent('#fiat')).trim()),
     await page.textContent('#fiat'));
   await page.evaluate(() => { state.holdings[0].amount = 0.1; render(); });
   await page.waitForTimeout(150);
