@@ -949,10 +949,11 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
     </div>
 
     <div class="settle">
-      <p><b>Start the ledger again.</b> Clears every holding and every monthly
-        mark, and keeps the app as you set it up — your currency, living costs,
-        your own unit, the look. For when the figures are wrong rather than the
-        app. It cannot be undone.</p>
+      <p><b>Start the ledger again.</b> Clears every holding, every monthly mark
+        and your living costs — everything you typed about what you hold and
+        what you spend. What is left is how you read it: your currency, your own
+        unit, the look. For when the figures are wrong rather than the app. It
+        cannot be undone.</p>
       <div class="ghosts">
         <button class="ghost oxide" id="clearBtn">Clear the ledger</button>
       </div>
@@ -3454,26 +3455,33 @@ function restClear(){
 $('#clearBtn').onclick = async () => {
   const el = $('#clearMsg');
   const n = state.holdings.length;
-  if(!n && !(state.stack && state.stack.marks && state.stack.marks.length)){
+  if(!n && !state.spend && !(state.stack && state.stack.marks && state.stack.marks.length)){
     el.className = 'msg';
     el.textContent = 'Nothing to clear \u2014 the ledger is already empty.';
     return;
   }
   if(Date.now() < clearArmed){
     const stale = backupStale();
-    if(!confirm('Clear '+n+' holding'+(n === 1 ? '' : 's')+' and every monthly mark?'+
+    if(!confirm('Clear '+n+' holding'+(n === 1 ? '' : 's')+', every monthly mark'+
+      (state.spend ? ' and your living costs' : '')+'?'+
       (stale ? '\n\nThe ledger has changed since your last backup, so this cannot be '+
-               'recovered.' : '')+'\n\nYour settings are kept. This cannot be undone.')){
+               'recovered.' : '')+'\n\nYour currency, your own unit and the look are '+
+      'kept. This cannot be undone.')){
       restClear(); el.textContent = '';
       return;
     }
     state.holdings = [];
     state.stack = { marks:[] };
+    state.spend = null;
+    /* MONTHS is months of living costs, and there are none now. */
+    if(state.unit === 'months') state.unit = '';
+    deriveUnits();
     await save();
     render();
     restClear();
     el.className = 'msg ok';
-    el.textContent = 'Ledger cleared. Your settings are as you left them.';
+    el.textContent = 'Ledger cleared. Your currency, your own unit and the look '+
+      'are as you left them.';
     return;
   }
   clearArmed = Date.now() + 8000;
