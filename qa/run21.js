@@ -38,7 +38,7 @@ console.log('\n[21] priced in whole bitcoin');
   t('Monero is counted in', n > BTC && n < BTC + 0.02, String(n));
 
   const chg = await page.textContent('#chg');
-  t('a mixed holding still moves', !/a coin is a coin/.test(chg), chg);
+  t('a mixed holding still moves', !/1 BTC = 1 BTC/.test(chg), chg);
   await ctx.close();
 }
 
@@ -49,7 +49,7 @@ console.log('\n[21b] bitcoin only');
   const head = await page.textContent('#fiat');
   t('trailing zeros are trimmed', /^0\.1\s*BTC$/.test(head.trim()), JSON.stringify(head));
   const chg = await page.textContent('#chg');
-  t('flat, and says why in bitcoin', /a coin is a coin in bitcoin/.test(chg), chg);
+  t('flat, and says why', /1 BTC = 1 BTC/.test(chg), chg);
   const prices = await page.textContent('#prices');
   t('no "₿ 1 BTC" in the price strip', !/₿\s*1\s*BTC/.test(prices), prices);
   t('bitcoin own-move is still shown', /bitcoin/.test(prices), prices);
@@ -78,7 +78,7 @@ console.log('\n[21d] the sign, in front');
   await page.waitForTimeout(150);
 
   t('flat against itself, same as BTC',
-    /a coin is a coin in bitcoin/.test(await page.textContent('#chg')),
+    /1 BTC = 1 BTC/.test(await page.textContent('#chg')),
     await page.textContent('#chg'));
   await ctx.close();
 }
