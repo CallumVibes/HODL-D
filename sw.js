@@ -2,9 +2,13 @@
    - App shell is precached so it opens instantly and works with no signal.
    - Balance and price APIs are NEVER cached: a stale balance is a lie.
      When they fail, the app falls back to the figures it saved on device.
-   Bump SHELL_VERSION whenever index.html changes to push the update out. */
+   SHELL_VERSION carries a hash of index.html, and the checker fails until
+   it matches, so a shipped change cannot be a cached one. */
 
-const SHELL_VERSION = 'hodld-shell-v59';
+/* The hash is index.html's, checked by qa/checkhtml.py: ship a changed
+   index.html with the old name and every installed app keeps serving the
+   file it already has. That is how BTC and ₿ shipped to nobody. */
+const SHELL_VERSION = 'hodld-shell-v60-df3e82ec';
 
 /* CORE must cache for offline to work at all. EXTRA is best-effort:
    one missing icon must not stop the worker installing, which would cost

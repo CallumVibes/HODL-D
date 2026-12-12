@@ -1,6 +1,10 @@
 """Catch escapes that render as literal text, and unbalanced markup."""
-import re, sys
-h = open('/home/claude/assay/index.html').read()
+import re, sys, os, hashlib
+# the file the app actually ships, found from this script rather than from
+# wherever it happens to be run
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+INDEX = os.path.join(ROOT, 'index.html')
+h = open(INDEX, encoding='utf-8').read()
 spans = [(m.start(), m.end()) for m in re.finditer(r'<script>.*?</script>', h, re.S)]
 in_script = lambda i: any(a <= i < b for a, b in spans)
 bad = [(h[:m.start()].count('\n')+1, m.group())
@@ -39,5 +43,22 @@ for tag in ['div', 'section', 'button', 'span', 'p', 'label']:
     o = len(re.findall(r'<%s[\s>]' % tag, h)); c = len(re.findall(r'</%s>' % tag, h))
     if o != c:
         print('  FAIL  <%s> %d open, %d close' % (tag, o, c)); ok = False
+# A changed index.html behind an unchanged cache name is a release that
+# reaches nobody: every installed app keeps serving the file it precached.
+# So the name carries index.html's hash, and this fails until it matches.
+stamp = hashlib.sha256(open(INDEX, 'rb').read()).hexdigest()[:8]
+sw = open(os.path.join(ROOT, 'sw.js'), encoding='utf-8').read()
+name = re.search(r"SHELL_VERSION = '([^']+)'", sw)
+if not name:
+    print('  FAIL  sw.js: no SHELL_VERSION'); ok = False
+elif not name.group(1).endswith('-' + stamp):
+    base = re.sub(r'-[0-9a-f]{8}$', '', name.group(1))
+    bump = re.sub(r'v(\d+)', lambda m: 'v%d' % (int(m.group(1)) + 1), base)
+    print('  FAIL  sw.js: index.html changed but the cache name did not \u2014')
+    print('        every installed app would keep serving the old file.')
+    print("        set SHELL_VERSION = '%s-%s'" % (bump, stamp)); ok = False
+else:
+    print('  ok    cache name carries this index.html (%s)' % stamp)
+
 print('  ok    markup clean' if ok else '')
 sys.exit(0 if ok else 1)
