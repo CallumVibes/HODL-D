@@ -49,10 +49,10 @@ console.log('\n[22] clear the ledger');
   t('marks are gone', after.marks === 0, JSON.stringify(after));
   t('currency is kept', after.cur === 'eur', after.cur);
   t('the unit is kept', after.unit === 'btc', after.unit);
-  t('living costs are kept', after.spend === 1800, String(after.spend));
+  t('living costs go too', after.spend == null, String(after.spend));
   t('your own unit is kept', after.custom === 'pints', String(after.custom));
   t('the look is kept', after.theme === 'dark', after.theme);
-  t('it says what it did', /settings are as you left them/.test(
+  t('it says what it did', /are as you left them/.test(
     await page.textContent('#clearMsg')), await page.textContent('#clearMsg'));
   t('the button goes back to its label',
     (await page.textContent('#clearBtn')) === 'Clear the ledger',
@@ -63,6 +63,19 @@ console.log('\n[22] clear the ledger');
   t('the ledger reads empty', /Nothing tallied yet/.test(await page.textContent('#ledger')),
     (await page.textContent('#ledger')).slice(0,60));
   t('still no errors', errs.length===0, errs.join(' | '));
+  await ctx.close();
+}
+
+console.log('\n[22d] MONTHS does not outlive the costs it counts');
+{
+  const {ctx,page} = await fresh(browser, Object.assign({}, SEED, {unit:'months'}));
+  page.on('dialog', d => d.accept());
+  await open(page);
+  await page.click('#clearBtn'); await page.waitForTimeout(80);
+  await page.click('#clearBtn'); await page.waitForTimeout(300);
+  const st = await page.evaluate(() => ({ unit:state.unit, spend:state.spend }));
+  t('the costs are gone', st.spend == null, JSON.stringify(st));
+  t('and the card is off MONTHS', st.unit === '', JSON.stringify(st));
   await ctx.close();
 }
 
@@ -78,8 +91,10 @@ console.log('\n[22b] it is written down, and says nothing to do when empty');
   });
   t('the empty ledger is what was saved',
     stored && stored.holdings && stored.holdings.length === 0, JSON.stringify(stored&&stored.holdings));
-  t('and the settings were saved with it', stored && stored.cur === 'eur' &&
-    stored.spend && stored.spend.amount === 1800, JSON.stringify(stored&&stored.spend));
+  t('and what was kept was saved with it', stored && stored.cur === 'eur' &&
+    stored.custom && stored.custom.name === 'pints', JSON.stringify(stored&&stored.custom));
+  t('and what was cleared stayed cleared', stored && stored.spend == null,
+    JSON.stringify(stored&&stored.spend));
   await page.click('#clearBtn'); await page.waitForTimeout(100);
   t('an empty ledger says there is nothing to clear',
     /already empty/.test(await page.textContent('#clearMsg')),
