@@ -510,7 +510,7 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
       <button class="stackline hidden" id="stackLine" type="button"></button>
       <div class="chg hidden" id="chg"></div>
       <div class="coinline">
-        <span class="b">₿&nbsp;<b id="btcTot">0</b></span>
+        <span class="b"><span class="bsym">₿</span><b id="btcTot">0</b></span>
         <span class="m">ɱ&nbsp;<b id="xmrTot">0</b></span>
       </div>
       <p class="est-note hidden" id="estNote"></p>
@@ -2245,7 +2245,7 @@ function render(){
     $('#supplyFig').textContent = slice;
     $('#supply').title = coinFmt(btcAmt,8)+' of 21,000,000 bitcoin';
   }
-  $('#btcTot').textContent = coinFmt(btcAmt,8);
+  $('#btcTot').textContent = dropLeadingZero(coinFmt(btcAmt,8));
   document.documentElement.classList.toggle('black', !!state.black);
   const setAside = state.black && state.holdings.some(isBal);
   $('#asideNote').classList.toggle('hidden', !setAside);
@@ -2337,7 +2337,7 @@ function render(){
   const note = $('#estNote');
   if(estB > 0 || estM > 0){
     const parts = [];
-    if(estB > 0) parts.push('\u007E'+BSYM+' '+coinFmt(estB,8));
+    if(estB > 0) parts.push('\u007E'+BSYM+dropLeadingZero(coinFmt(estB,8)));
     if(estM > 0) parts.push('\u007E\u0271 '+coinFmt(estM,6));
     note.innerHTML = 'includes <b>'+parts.join(' and ')+'</b> estimated from repeat buys';
     note.classList.remove('hidden');
@@ -2396,7 +2396,8 @@ function render(){
         /* In sats, "\u20BF 0.11541626 \u00b7 11,541,626 sats" is one number twice. */
         totText = fiatFmt(sum*px,cur);
       }else{
-        totText = (asset==='BTC'?BSYM+' ':'\u0271 ')+coinFmt(sum,8)+
+        totText = (asset==='BTC' ? BSYM+dropLeadingZero(coinFmt(sum,8))
+                                 : '\u0271 '+coinFmt(sum,8))+
           (px ? ' \u00B7 '+fiatFmt(sum*px,cur) : '');
       }
       const groupName = asset !== 'CASH' ? (asset==='BTC'?'Bitcoin':'Monero')
