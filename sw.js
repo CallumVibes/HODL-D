@@ -8,7 +8,7 @@
 /* The hash is index.html's, checked by qa/checkhtml.py: ship a changed
    index.html with the old name and every installed app keeps serving the
    file it already has. That is how BTC and ₿ shipped to nobody. */
-const SHELL_VERSION = 'hodld-shell-v65-f4b35ffb';
+const SHELL_VERSION = 'hodld-shell-v66-fd0720d5';
 
 /* CORE must cache for offline to work at all. EXTRA is best-effort:
    one missing icon must not stop the worker installing, which would cost

@@ -907,7 +907,22 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--brass);outline-off
       <button class="ghost hidden" id="persistBtn">Keep it permanently</button>
       <button class="ghost brass" id="exportBtn">Save a backup</button>
       <button class="ghost" id="importBtn">Restore a backup</button>
-      <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+      <input type="file" id="importFile" class="hidden">
+      <button class="ghost" id="pasteBtn">Paste one instead</button>
+    </div>
+
+    <div class="settle hidden" id="pasteBox">
+      <p><b>Paste the backup here.</b> Open the file in any app that shows text,
+        copy all of it, and paste it in. Same file, same passphrase — this is
+        only another way in when the file picker will not offer it.</p>
+      <label class="field">
+        <span>Backup text</span>
+        <textarea id="pasteText" rows="4" spellcheck="false"></textarea>
+      </label>
+      <div class="ghosts">
+        <button class="ghost brass" id="pasteGo">Restore from this</button>
+        <button class="ghost" id="pasteCancel">Cancel</button>
+      </div>
     </div>
 
     <div class="settle hidden" id="encBox">
@@ -3598,13 +3613,11 @@ $('#decGo').onclick = async () => {
   }
 };
 
-$('#importFile').onchange = async e => {
-  const file = e.target.files && e.target.files[0];
-  if(!file) return;
+async function importText(text){
   keepMsg('');
   $('#encBox').classList.add('hidden');
   try{
-    let d = JSON.parse(await file.text());
+    let d = JSON.parse(text);
     if(d && d.enc && d.data && d.salt){
       if(!canEncrypt()) throw new Error('This browser cannot decrypt here.');
       pendingEnv = d;
@@ -3613,16 +3626,42 @@ $('#importFile').onchange = async e => {
       $('#decPass').value = '';
       $('#decBox').classList.remove('hidden');
       $('#decPass').focus();
-      e.target.value = '';
       return;
     }
     if((d.app !== 'hodld' && d.app !== 'assay') || !Array.isArray(d.holdings)) throw new Error('shape');
     await applyBackup(d);
   }catch(err){
-    keepMsg(!err.message || err.message === 'shape'
-      ? 'That file is not a HODL’D backup. Nothing was changed.'
+    keepMsg(!err.message || err.message === 'shape' || err instanceof SyntaxError
+      ? 'That is not a HODL’D backup. Nothing was changed.'
       : err.message);
+  }
+}
+
+$('#importFile').onchange = async e => {
+  const file = e.target.files && e.target.files[0];
+  if(!file){ keepMsg('No file came back from the picker. Nothing was changed.'); return; }
+  try{
+    const text = await file.text();
+    if(!text.trim()) throw new Error('That file is empty. Nothing was changed.');
+    await importText(text);
+  }catch(err){
+    keepMsg(err.message || 'That file could not be read. Nothing was changed.');
   }finally{ e.target.value = ''; }
+};
+
+$('#pasteBtn').onclick = () => {
+  keepMsg('');
+  $('#pasteText').value = '';
+  $('#pasteBox').classList.remove('hidden');
+  $('#pasteText').focus();
+};
+$('#pasteCancel').onclick = () => { $('#pasteBox').classList.add('hidden'); keepMsg(''); };
+$('#pasteGo').onclick = async () => {
+  const text = $('#pasteText').value.trim();
+  if(!text) return keepMsg('Nothing pasted yet.');
+  $('#pasteText').value = '';
+  $('#pasteBox').classList.add('hidden');
+  await importText(text);
 };
 
 /* =====================================================================
