@@ -3913,6 +3913,21 @@ async function runDiagnostics(){
       shellCached ? mine.join(', ') : (mine.length ? 'cache present, shell missing' : 'nothing cached yet'));
   }catch(e){ line('fail', 'Offline copy', 'cache unavailable'); }
 
+  /* "I merged it and nothing changed" is answered here: what this app is
+     running, against what the server is handing out. They differ whenever
+     an old worker is still serving the file it precached. */
+  try{
+    const here = (await caches.keys()).filter(k => k.indexOf('hodld-shell') === 0);
+    const txt = await (await fetch('./sw.js', {cache:'no-store'})).text();
+    const m = txt.match(/SHELL_VERSION = '([^']+)'/);
+    const there = m ? m[1] : '';
+    if(!there) line('warn', 'Version', here.join(', ') || 'nothing cached yet');
+    else if(!here.length) line('warn', 'Version', 'server has '+there+', nothing cached yet');
+    else if(here.indexOf(there) > -1) line('pass', 'Version', there);
+    else line('fail', 'Version', 'running '+here.join(', ')+', server has '+there+
+      ' \u2014 close the app fully and reopen');
+  }catch(e){ line('warn', 'Version', 'could not be read'); }
+
   const man = await probe('./manifest.webmanifest');
   line(man.ok ? 'pass' : 'fail', 'Manifest', man.note);
 
