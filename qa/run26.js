@@ -99,6 +99,14 @@ console.log('\n[26d] a quarter, which only the kept days can answer');
     asked.length === 0, asked.join(' | '));
   t('the button says 90d', /90D/i.test(await page.textContent('#periodBtn')),
     await page.textContent('#periodBtn'));
+  const ring = [];
+  for(let i = 0; i < 5; i++){
+    await page.evaluate(() => cyclePeriod());
+    await page.waitForTimeout(200);
+    ring.push(await page.evaluate(() => state.period));
+  }
+  t('with the days kept, 90d takes its place in the cycle',
+    ring.indexOf('90d') > -1, ring.join(' '));
   t('no errors', errs.length===0, errs.join(' | '));
   await ctx.close();
 }
@@ -120,9 +128,19 @@ console.log('\n[26e] without the days, a quarter asks nobody and says so');
   await page.evaluate(() => fetchChanges('gbp'));
   await page.waitForTimeout(400);
   t('it does not ask for what cannot be asked', asked.length === 0, asked.join(' | '));
-  t('and the card says it will fill in',
-    /no 90d figure yet/.test(await page.textContent('#chg')),
-    await page.textContent('#chg'));
+  t('and the card does not sit on a period it cannot answer',
+    (await page.evaluate(() => state.period)) === '24h',
+    await page.evaluate(() => state.period));
+  const seen = [];
+  for(let i = 0; i < 5; i++){
+    await page.evaluate(() => cyclePeriod());
+    await page.waitForTimeout(200);
+    seen.push(await page.evaluate(() => state.period));
+  }
+  t('90d is not offered until there are ninety days', seen.indexOf('90d') === -1,
+    seen.join(' '));
+  t('and the others still are', seen.indexOf('7d') > -1 && seen.indexOf('1y') > -1,
+    seen.join(' '));
   await ctx.close();
 }
 

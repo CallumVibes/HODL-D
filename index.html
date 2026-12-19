@@ -2399,6 +2399,10 @@ function render(){
   /* Same scope as the headline: a Bitcoin figure moves by Bitcoin's change. */
   const chg = lead ? priceChange(cur, sats/1e8, 0, btcPx, null, 0)
     : priceChange(cur, btcAmt, xmrAmt, btcPx, xmrPx, cashVal);
+  /* Only once prices are in: before that nothing can be answered, and
+     demoting then would lose the period you chose on every launch. */
+  if(state.period && state.prices && state.prices.btc && !periodReady(state.period))
+    state.period = '24h';
   const per = PERIOD_WORD[state.period] || state.period;
   const chgEl = $('#chg');
   const periodBtn = '<button class="per" type="button" id="periodBtn" title="change '+per+
@@ -2427,9 +2431,7 @@ function render(){
        would be no way back to a period that does have one. */
     chgEl.className = 'chg flat';
     chgEl.innerHTML = '<span class="dir">\u2014</span>'+
-      '<span class="abs">no '+state.period+' figure yet'+
-      (state.period === '90d' ? ' \u2014 kept day by day, so it fills in'
-                              : '')+'</span>'+periodBtn;
+      '<span class="abs">no '+state.period+' figure yet</span>'+periodBtn;
   }
   if($('#periodBtn')) $('#periodBtn').onclick = cyclePeriod;
 
@@ -4275,9 +4277,17 @@ $('#fiat').addEventListener('keydown', e => {
   if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); cycleUnit(); }
 });
 
+const periodReady = pd =>
+  API_PERIODS.indexOf(pd) > -1 || haveLocal(changeCur(), pd);
+const periodCycle = () => {
+  const on = PERIODS.filter(periodReady);
+  return on.length ? on : ['24h'];
+};
+
 async function cyclePeriod(){
-  const at = PERIODS.indexOf(state.period);
-  state.period = PERIODS[(at + 1) % PERIODS.length];
+  const on = periodCycle();
+  const at = on.indexOf(state.period);
+  state.period = on[(at + 1) % on.length];
   await save();
   render();
   const cur = changeCur();
